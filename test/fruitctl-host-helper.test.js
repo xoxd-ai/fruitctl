@@ -14,6 +14,11 @@ import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { McpSession } from '../lib/mcp/server.js';
 import { ResponseBudget } from '../lib/mcp/protocol.js';
 import { nativeCapabilities, isPreAdmissionRefusal } from '../lib/mcp/capabilities.js';
+import { virtualTime, virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 function crc32(bytes) {
   let crc = 0xffffffff;
@@ -1803,7 +1808,7 @@ test('AX action receipts that do not answer the request fail closed', async t =>
 });
 
 // TIN-5509: a maximum-budget renewal needs dispatch headroom within the same permit.
-test('deadline renewal survives a bounded dispatch stall without extending its permit', async () => {
+test('deadline renewal survives a bounded dispatch stall without extending its permit', async t => {
   const { executor, vnc } = await fixture({ config: { ...configuration(), mapping }, helperOptions: {
     pipelining: true, imageFormats: ['jpeg', 'png'],
     latency: request => request.action === 'renew_activity' ? 450 : 0 } });
@@ -1812,7 +1817,7 @@ test('deadline renewal survives a bounded dispatch stall without extending its p
     await executor.execute([{ action: 'screenshot' }]);
     const acceptedSend = executor.permitUntil - 1000;
     // No Host reply is due during this 120 ms event-loop dispatch stall.
-    stall = setTimeout(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120),
+    stall = setTimeout(() => virtualTime(t).jump(120),
       Math.max(0, acceptedSend + 480 - performance.now()));
     await new Promise(resolve => setTimeout(resolve, 850));
     assert.equal(executor.failed, undefined);

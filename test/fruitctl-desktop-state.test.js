@@ -11,7 +11,6 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
-import { setTimeout as delay } from 'node:timers/promises';
 import { evaluateDesktopState, desktopRefusal, desktopStateOptions, DesktopSentinel, withSecureInputCase, DIALOG_OWNERS,
   DESKTOP_STATE_SCRIPT, DESKTOP_STATE_SECTIONS } from '../lib/broker/desktop-state.mjs';
 import { parseProbeOutput } from '../lib/install/macos-preflight.mjs';
@@ -20,6 +19,7 @@ import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { McpSession } from '../lib/mcp/server.js';
 import { isPreAdmissionRefusal, HUMAN_CONSENT_REQUIRED_CODE, TARGET_LOCKED_CODE, CLIPBOARD_UNAVAILABLE_CODE,
   desktopRefusalData } from '../lib/mcp/capabilities.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64');
 const base = await fs.readFile(new URL('./fixtures/desktop-state/pzm-26.7.1-crd-session.txt', import.meta.url), 'utf8');
@@ -437,8 +437,9 @@ test('an unreachable or slow sentinel is unknown: input proceeds, failures back 
   assert.deepEqual([health.result.desktop_state.sentinel, health.result.desktop_state.reason], ['unknown', 'probe_failed']);
   assert.equal(logs.length, 1);
 
+  const clock = virtualTime(t);
   const slow = new DesktopSentinel({ ssh: 'op@mac', timeoutMs: 20,
-    probe: () => delay(200).then(() => variant({ ioreg_console: LOCKED })) });
+    probe: () => clock.sleep(200).then(() => variant({ ioreg_console: LOCKED })) });
   assert.deepEqual([(await slow.read()).sentinel, (await slow.read()).reason], ['unknown', 'probe_timeout']);
 });
 
@@ -482,6 +483,7 @@ test('a lock reaches the MCP result as target_locked with its data, through the 
 });
 
 test('a hanging probe never runs a short batch into its deadline or past it', async t => {
+  virtualTime(t);
   const { factory, sent } = recordingFactory();
   const lane = new TargetLane({ desktopState: { ssh: 'op@mac' } }, factory,
     { desktopProbe: () => new Promise(() => {}) });
@@ -502,8 +504,9 @@ test('a hanging probe never runs a short batch into its deadline or past it', as
 
 test('a screenshot never reports an expired sample as the current desktop state', async t => {
   let now = 0;
+  const clock = virtualTime(t);
   const { probe, calls } = sentinelProbe([variant({ desktop_windows: windows(UNC_ALERT) }),
-    () => delay(50).then(() => variant())]);
+    () => clock.sleep(50).then(() => variant())]);
   const { factory } = recordingFactory();
   const lane = new TargetLane({ desktopState: { ssh: 'op@mac' } }, factory, { desktopProbe: probe });
   lane.desktop.now = () => now;

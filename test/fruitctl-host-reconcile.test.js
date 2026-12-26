@@ -10,6 +10,11 @@ import { nativeFactory, TargetLane, createBroker } from '../lib/broker/server.mj
 import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { McpSession } from '../lib/mcp/server.js';
 import { hostOnlyProfile, hostSequence, refusal } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 const PRE_ACT = ['stale_ref', 'ax_unreachable', 'ax_action_unsupported', 'human_consent_required'];
 

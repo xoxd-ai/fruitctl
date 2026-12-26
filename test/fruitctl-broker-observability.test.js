@@ -18,6 +18,7 @@ import { LatencyTelemetry, telemetryOptions, LATENCY_BUCKETS_SECONDS } from '../
 import { ActionObserver, brokerObservability } from '../lib/broker/observe.mjs';
 import { WakeHold, wakeOptions, wakeArguments, typedFailure, DISPLAY_ASLEEP } from '../lib/broker/wake.mjs';
 import { preAdmissionRefusal } from '../lib/mcp/capabilities.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const run = promisify(execFile);
 const cli = path.resolve(import.meta.dirname, '../bin/fruitctl.mjs');
@@ -276,6 +277,7 @@ test('wake profile validation and fixed SSH argv', () => {
 });
 
 test('lease holds one caffeinate child and hangs it up on lease end and shutdown', async t => {
+  const clock = virtualTime(t);
   const children = [];
   const spawned = [];
   const wakeSpawn = args => { spawned.push(args); const child = new FakeChild(); children.push(child); return child; };
@@ -288,14 +290,14 @@ test('lease holds one caffeinate child and hangs it up on lease end and shutdown
   const [health] = await lane.execute([{ action: 'health' }]);
   assert.deepEqual(health.result.wake, { configured: true, state: 'holding', failures: 0 });
   await lane.release(owner);
-  await delay(5);
+  await clock.sleep(5);
   assert.deepEqual(children[0].signals, ['SIGTERM']);
   assert.equal(lane.wake.status().state, 'idle');
   assert.equal(lane.wake.status().last_stop, 'lease_end');
   lane.acquire('owner-b');
   assert.equal(children.length, 2);
   await lane.close();
-  await delay(5);
+  await clock.sleep(5);
   assert.deepEqual(children[1].signals, ['SIGTERM']);
   assert.equal(lane.wake.status().last_stop, 'shutdown');
   t.after(() => lane.close());
@@ -313,8 +315,9 @@ test('wake failures are logged and reported in health, never fatal', async t => 
       return child;
     } });
   t.after(() => lane.close());
+  const clock = virtualTime(t);
   lane.acquire('owner');
-  await delay(5);
+  await clock.sleep(5);
   const [health] = await lane.execute([{ action: 'health' }]);
   assert.equal(health.result.detail, 'connected');
   assert.equal(health.result.wake.state, 'failed');

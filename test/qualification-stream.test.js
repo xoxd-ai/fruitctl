@@ -84,8 +84,9 @@ async function series(images, options = {}) {
     await options.setup?.({ container, directory, requests });
     const bytes = Buffer.concat(requests.map(line));
     if (options.cli) {
+      // The limit ends only a hang. At load 90 this test took 16 s.
       const result = spawnSync(process.execPath, [script], { input: options.input?.(bytes) ?? bytes,
-        timeout: 20_000, maxBuffer: 4 * 1024 * 1024 });
+        timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
       assert.equal(result.error, undefined);
       return { code: result.status, error: result.stderr.toString(),
         values: result.stdout.toString().trim().split('\n').filter(Boolean).map(value => JSON.parse(value)) };

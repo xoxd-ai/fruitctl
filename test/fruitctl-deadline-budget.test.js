@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createBroker, TargetLane } from '../lib/broker/server.mjs';
 import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { McpSession } from '../lib/mcp/server.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
 function deferred() {
   let resolve;
@@ -16,7 +17,7 @@ function deferred() {
 }
 
 for (const phase of ['startup', 'operation']) {
-  test(`${phase} retirement reports unconfirmed through broker and MCP before outer timeout`, { timeout: 5000 }, async t => {
+  test(`${phase} retirement reports unconfirmed through broker and MCP before outer timeout`, async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'db-'));
     await fs.chmod(directory, 0o700);
     const finishWork = deferred(), finishCleanup = deferred();
@@ -53,6 +54,7 @@ for (const phase of ['startup', 'operation']) {
       await fs.rm(directory, { recursive: true });
     });
     await client.opened;
+    virtualTime(t, { limitMs: 5000 });
     const session = new McpSession(client, { timeoutMs: 400 });
     const began = performance.now();
     let failure;
@@ -82,7 +84,8 @@ for (const phase of ['startup', 'operation']) {
   });
 }
 
-test('queued expiry returns promptly without retiring or interrupting the prior operation', { timeout: 3000 }, async t => {
+test('queued expiry returns promptly without retiring or interrupting the prior operation', async t => {
+  virtualTime(t, { limitMs: 3000 });
   const entered = deferred(), finish = deferred();
   const dispatched = [];
   let priorSignal, closes = 0;
@@ -115,6 +118,7 @@ test('queued expiry returns promptly without retiring or interrupting the prior 
 });
 
 test('uncooperative execution cancellation retires once and seals late progress and success', { timeout: 3000 }, async t => {
+  virtualTime(t);
   const entered = deferred(), finishWork = deferred(), retiring = deferred(), finishRelease = deferred();
   let progress, starts = 0, releases = 0;
   const received = [];
@@ -158,7 +162,7 @@ test('uncooperative execution cancellation retires once and seals late progress 
   lane.acquire('successor');
 });
 
-test('queued broker RPC expiry does not release healthy prior input before serial completion', { timeout: 3000 }, async t => {
+test('queued broker RPC expiry does not release healthy prior input before serial completion', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dq-'));
   await fs.chmod(directory, 0o700);
   const entered = deferred(), finish = deferred(), closed = deferred();
@@ -178,6 +182,7 @@ test('queued broker RPC expiry does not release healthy prior input before seria
   const client = new BrokerExecutor({ socketPath: path.join(directory, 's'), target: 'fixture' });
   t.after(async () => { finish.resolve(); await client.close(); await broker.close(); await fs.rm(directory, { recursive: true }); });
   await client.opened;
+  virtualTime(t, { limitMs: 3000 });
   const prior = client.execute([{ action: 'prior' }], { timeoutMs: 1000 });
   await entered.promise;
   await assert.rejects(client.execute([{ action: 'expired' }], { timeoutMs: 20 }), /deadline/);

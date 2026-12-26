@@ -14,6 +14,7 @@ import { createBroker } from '../lib/broker/server.mjs';
 import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { McpSession } from '../lib/mcp/server.js';
 import { readFrames, writeFrame } from '../lib/broker/protocol.mjs';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const TEST_TIMEOUT = { timeout: 20000 };
 
@@ -28,7 +29,7 @@ async function waitUntil(predicate, message, timeoutMs = 2000) {
   const deadline = performance.now() + timeoutMs;
   while (!predicate()) {
     if (performance.now() >= deadline) assert.fail(message);
-    await delay(2);
+    await new Promise(resolve => setTimeout(resolve, 2));
   }
 }
 
@@ -129,6 +130,7 @@ test('a relay that is down fails each call as broker_unavailable with one attemp
   t.after(() => executor.close());
   await executor.opened;
   await relay.close();
+  const clock = virtualTime(t);
   await waitUntil(() => executor.closed, 'the client sees the relay go');
 
   for (let call = 1; call <= 3; call++) {
@@ -138,7 +140,7 @@ test('a relay that is down fails each call as broker_unavailable with one attemp
     assert.ok(performance.now() - started < 1000, 'the attempt is bounded');
     assert.equal(executor.generation, 1 + call, 'exactly one attempt per call');
   }
-  await delay(100);
+  await clock.sleep(100);
   assert.equal(executor.generation, 4, 'no attempt happens between calls');
 
   // The relay comes back: the next call reaches it.
@@ -196,6 +198,7 @@ for (const code of ['bridge_unconfirmed', 'bridge_protocol', 'release_unconfirme
     const executor = new BrokerExecutor({ socketPath, target: 'desktop' });
     t.after(() => executor.close());
     await executor.opened;
+    const clock = virtualTime(t);
     if (code !== 'release_unconfirmed') {
       writeFrame(relay.connections[0].socket, { v: 1, kind: 'error', error: { code, message: 'unconfirmed' } });
       relay.connections[0].socket.end();
@@ -206,7 +209,7 @@ for (const code of ['bridge_unconfirmed', 'bridge_protocol', 'release_unconfirme
     }
     await waitUntil(() => executor.closed, 'failed');
     await assert.rejects(executor.execute([{ action: 'health' }]), error => error.code === code);
-    await delay(20);
+    await clock.sleep(20);
     assert.equal(relay.connections.length, 1, 'no new connection');
   });
 }

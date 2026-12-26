@@ -7,6 +7,11 @@ import { nativeFactory } from '../lib/broker/server.mjs';
 import { isPreAdmissionRefusal, requireNativeActions, INPUT_ACTIONS } from '../lib/mcp/capabilities.js';
 import { validateActionParameters } from '../tools/index.js';
 import { hostOnlyProfile, hostSequence, refusal, snapshot } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 const LOGIC = 'com.apple.logic10';
 const REF = 'ax:77:0.0';

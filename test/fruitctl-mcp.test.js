@@ -8,6 +8,7 @@ import { createMcpServer, McpSession, expandQueue } from '../lib/mcp/server.js';
 import { registeredCode } from '../lib/mcp/hints.js';
 import { NdjsonParser, ResponseBudget, responseMetadata, validateResponse,
   encodeRequest, MAX_REQUEST_FRAME_BYTES } from '../lib/mcp/protocol.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const success = (result = {}) => ({ result });
 // Fake executors declare no route; the session labels them unknown.
@@ -212,7 +213,8 @@ test('MCP progress limits cancel the executor before excess metadata can be reta
   assert.deepEqual(result.structuredContent, failedAt(2, { message: 'Batch response exceeds byte limit' }));
 });
 
-test('batch deadline includes every action, aborts executor and keeps completed progress', async () => {
+test('batch deadline includes every action, aborts executor and keeps completed progress', async t => {
+  virtualTime(t);
   let aborted = false;
   const session = new McpSession({ execute(_, { signal, onResponse }) {
     onResponse(success({ detail: 'first finished' }));
@@ -376,7 +378,8 @@ test('real MCP task outcomes await ownership release and refuse completion when 
   assert.equal(releases, 3);
 });
 
-test('MCP ownership release has an ordinary deadline and cancellation cannot report completion', async () => {
+test('MCP ownership release has an ordinary deadline and cancellation cannot report completion', async t => {
+  virtualTime(t);
   let aborted = false;
   const executor = { execute() {}, release({ signal, timeoutMs }) {
     assert.ok(timeoutMs > 0 && timeoutMs < 20, 'release leaves a return margin inside the tool deadline');

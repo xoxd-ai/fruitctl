@@ -8,6 +8,11 @@ import { validateTargetTransport } from '../lib/broker/paths.mjs';
 import { normalizeHostCapturePolicy } from '../lib/broker/host-helper.mjs';
 import { isPreAdmissionRefusal } from '../lib/mcp/capabilities.js';
 import { hostOnlyProfile, hostSequence, refusal } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 const LOGIC = 'com.apple.logic10';
 

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { TargetLane } from '../lib/broker/server.mjs';
+import { virtualTime } from './support/virtual-time.mjs';
 
 function deferred() {
   let resolve;
@@ -25,7 +26,8 @@ async function closeLane(lane) {
 }
 
 for (const phase of ['release', 'close']) {
-  test(`a failed operation bounds uncooperative ${phase} by its finite cleanup grace`, { timeout: 5000 }, async t => {
+  test(`a failed operation bounds uncooperative ${phase} by its finite cleanup grace`, async t => {
+    virtualTime(t, { limitMs: 5000 });
     const retirementStarted = deferred(), finishRetirement = deferred();
     const dispatched = [], closes = [], releaseOptions = [];
     let starts = 0;
@@ -85,7 +87,8 @@ for (const phase of ['release', 'close']) {
   });
 }
 
-test('cancellation cannot reset failed-operation retirement to a fresh default budget', { timeout: 5000 }, async t => {
+test('cancellation cannot reset failed-operation retirement to a fresh default budget', async t => {
+  virtualTime(t, { limitMs: 5000 });
   const entered = deferred(), releaseStarted = deferred(), finishRelease = deferred();
   const releaseOptions = [];
   let forcedCloses = 0;
@@ -156,7 +159,8 @@ test('queue wait forwards only the original remaining release budget', { timeout
   assert.equal(lane.executor, null, 'promptly confirmed cleanup detaches the failed executor');
 });
 
-test('a late cancelled success is refused while promptly confirmed cleanup permits handoff', { timeout: 3000 }, async t => {
+test('a late cancelled success is refused while promptly confirmed cleanup permits handoff', async t => {
+  const clock = virtualTime(t, { limitMs: 3000 });
   const executing = deferred(), finishExecution = deferred();
   let releases = 0, forcedCloses = 0;
   const lane = new TargetLane({}, async () => ({
@@ -169,7 +173,7 @@ test('a late cancelled success is refused while promptly confirmed cleanup permi
   const request = lane.execute([{ action: 'uncertain-input' }], { timeoutMs: 30 });
   request.catch(() => {});
   await executing.promise;
-  await delay(60);
+  await clock.sleep(60);
   finishExecution.resolve();
   await assert.rejects(bounded(request), /deadline|cancel/i);
   assert.equal(releases, 1, 'safety cleanup is still allowed after the operation deadline');
@@ -181,7 +185,8 @@ test('a late cancelled success is refused while promptly confirmed cleanup permi
   assert.equal(lane.owner, 'successor');
 });
 
-test('confirmed error cleanup permits a normal explicit ownership handoff', { timeout: 3000 }, async t => {
+test('confirmed error cleanup permits a normal explicit ownership handoff', async t => {
+  virtualTime(t, { limitMs: 3000 });
   let starts = 0;
   const events = [];
   const lane = new TargetLane({}, async () => {

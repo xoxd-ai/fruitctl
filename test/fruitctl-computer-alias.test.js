@@ -16,6 +16,7 @@ import { RAW_PRESENTATION, advertisedCapabilities, nativeCapabilities } from '..
 import { vncCommandTool, validateActionParameters } from '../tools/index.js';
 import { translateComputerAction, admitComputerPlan, translateKey, extendedActions,
   BASELINE_ACTIONS, ComputerAliasError, MAX_ALIAS_STEPS } from '../tools/computer-alias.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const steps = (input) => translateComputerAction(input).steps;
 const refusal = (fn, code, action) => assert.throws(fn, (error) =>
@@ -432,7 +433,8 @@ test('through an older broker, unknown metadata keeps extended actions refused',
   assert.deepEqual(executed, [['health']]);
 });
 
-test('a capability probe and its batch share one tool deadline', async () => {
+test('a capability probe and its batch share one tool deadline', async t => {
+  virtualTime(t);
   const budgets = [];
   const executor = {
     presentation: RAW_PRESENTATION,

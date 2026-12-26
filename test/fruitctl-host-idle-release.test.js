@@ -9,7 +9,6 @@ import net from 'node:net';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { createBroker, nativeFactory } from '../lib/broker/server.mjs';
 import { validateTargetTransport } from '../lib/broker/paths.mjs';
 import { HostHelperExecutor } from '../lib/broker/host-helper.mjs';
@@ -17,6 +16,12 @@ import { isPreAdmissionRefusal, requireNativeActions } from '../lib/mcp/capabili
 import { readFrames, writeFrame } from '../lib/broker/protocol.mjs';
 import { validateActionParameters } from '../tools/index.js';
 import { hostBinding, hostOnlyProfile, hostSequence } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const LOGIC = 'com.apple.logic10';
 const count = (host, action) => host.requests.filter(request => request.action === action).length;
@@ -62,9 +67,11 @@ test('the Host activity ends after the idle period and begins again on the next 
 test('requests inside the idle period keep one activity', async () => {
   const { executor, host } = await executorFor({ idle: 150 });
   try {
+    // The idle period of one request would end 40 ms after the next one, where
+    // nothing holds the activity. Only a request that restarts it keeps it.
     for (let index = 0; index < 4; index++) {
       await executor.execute([{ action: 'wait', ms: 50 }]);
-      await delay(40);
+      await delay(60);
     }
     assert.equal(count(host, 'release_activity'), 0);
     assert.equal(count(host, 'begin_activity'), 1);

@@ -10,17 +10,42 @@ const fixture = new URL('./fruitctl-rfb-integration.py', import.meta.url).pathna
 // requests, then, in stream mode, an incremental re-arm after every update
 // (rfbclient.c:2564) plus 50 ms incremental polls. On-demand writes neither.
 // No native binary, desktop or non-loopback socket is involved (TIN-5509).
-const models = String.raw`
-import importlib.util, json, pathlib, select, socket, struct, sys, time
+//
+// The order of events is set here and not by the host. The client never waits
+// for a time. It waits until the server has decided on every request sent so
+// far (TIN-5385), and then reads each update the server sent for them.
+const loader = String.raw`
+import importlib.util, json, os, pathlib, select, socket, struct, sys, threading, time, types
 spec = importlib.util.spec_from_file_location('owned_model_fixture', pathlib.Path(sys.argv[1]))
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 W, H = fixture.WIDTH, fixture.HEIGHT
+server = None
+decided = 0  # requests the server had read when it last came back to wait
+
+def on_server():
+    return server is not None and threading.current_thread() is server.thread
+
+def wait_until(predicate):
+    while not predicate():
+        time.sleep(0.001)
+`;
+
+const models = String.raw`${loader}
+exact_read = fixture.exact_read
+def watched_read(connection, count):
+    # The server reads one byte only when it waits for the next message.
+    global decided
+    if count == 1 and on_server():
+        decided = len(server.requests)
+    return exact_read(connection, count)
+fixture.exact_read = watched_read
 
 class EmulatedClient:
     def __init__(self, port, on_demand):
         self.on_demand = on_demand
-        self.sock = socket.create_connection(('127.0.0.1', port), timeout=5)
+        self.sent = self.updates = 0
+        self.sock = socket.create_connection(('127.0.0.1', port), timeout=30)
         assert self.read(12) == b'RFB 003.008\n'
         self.sock.sendall(b'RFB 003.008\n')
         count = self.read(1)[0]
@@ -35,22 +60,19 @@ class EmulatedClient:
         self.sock.sendall(b'\x02\x00' + struct.pack('!Hi', 1, 0))
         self.request(False)  # rfbInitConnection's own request
         self.request(False)  # the daemon's missing-pixel request
-        self.updates = 0
 
     def read(self, count):
-        return fixture.exact_read(self.sock, count)
+        return exact_read(self.sock, count)
 
     def request(self, incremental):
+        self.sent += 1
         self.sock.sendall(b'\x03' + struct.pack('!BHHHH', int(incremental), 0, 0, W, H))
 
-    def pump(self, seconds):
-        received, deadline = 0, time.monotonic() + seconds
+    def pump(self):
+        received = 0
         while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return received
-            readable, _, _ = select.select([self.sock], [], [], remaining)
-            if not readable:
+            wait_until(lambda: decided == self.sent)
+            if self.updates == server.sequence:
                 return received
             kind, rects = struct.unpack('!BxH', self.read(4))
             assert kind == 0
@@ -63,27 +85,27 @@ class EmulatedClient:
             if not self.on_demand:
                 self.request(True)  # LibVNC re-arms before FinishedFrameBufferUpdate
 
-    def idle(self, seconds):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            self.pump(0.05)
+    def idle(self, polls):
+        for _ in range(polls):
+            self.pump()
             if not self.on_demand:
                 self.request(True)
 
-    def capture(self, timeout):
+    def capture(self):
         self.request(False)
-        return self.pump(timeout) > 0
+        return self.pump() > 0
 
 results = []
 for model in fixture.MODEL_SCENARIOS:
     for mode in ('stream', 'on-demand'):
+        decided = 0
         server = fixture.RfbFixture(request_model=model)
         client = EmulatedClient(server.port, mode == 'on-demand')
-        initial = client.pump(0.3) > 0
-        client.idle(0.3)
-        fresh = client.capture(0.6)
+        initial = client.pump() > 0
+        client.idle(6)
+        fresh = client.capture()
         client.sock.close()
-        server.finished.wait(3)
+        assert server.finished.wait(30)
         server.close()
         snapshot = server.snapshot()
         results.append({'model': model, 'mode': mode, 'initial': initial, 'fresh': fresh,
@@ -126,17 +148,40 @@ test('fixture request models separate stream and on-demand outcomes for a LibVNC
 // its full request is written, the full request is absorbed and only partial
 // updates arrive. Holding the re-arm until the full request is answered, as
 // stream mode now does, or never writing one (on demand), gets it answered.
-const animating = String.raw`
-import importlib.util, json, pathlib, select, socket, struct, sys, time
-spec = importlib.util.spec_from_file_location('owned_model_fixture', pathlib.Path(sys.argv[1]))
-fixture = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(fixture)
-W, H = fixture.WIDTH, fixture.HEIGHT
+const animating = String.raw`${loader}
+class Ticks:
+    """The animation ticks when the client says so, and only after the server
+    has read every request written before the tick."""
+    def __init__(self):
+        self.reader, self.writer = os.pipe()
+        self.ticks = self.done = 0
+
+    def select(self, readers, writers, errors, timeout=None):
+        if not on_server():
+            return select.select(readers, writers, errors, timeout)
+        global decided
+        if not select.select(readers, [], [], 0)[0]:
+            decided, self.done = len(server.requests), self.ticks
+        ready, _, _ = select.select([*readers, self.reader], [], [])
+        if ready == [self.reader]:
+            os.read(self.reader, 1)
+            return [], [], []
+        return readers, [], []
+
+    def tick(self):
+        self.ticks += 1
+        os.write(self.writer, b'.')
+        wait_until(lambda: self.done == self.ticks)
+ticks = Ticks()
+fixture.select = types.SimpleNamespace(select=ticks.select)
+# The one other wait of the server, for quiet, decides nothing in this model.
+fixture.RfbFixture._quiet = staticmethod(lambda connection: True)
 
 class StreamClient:
     def __init__(self, port, on_demand):
         self.on_demand = on_demand
-        self.sock = socket.create_connection(('127.0.0.1', port), timeout=5)
+        self.sent = self.updates = 0
+        self.sock = socket.create_connection(('127.0.0.1', port), timeout=30)
         assert self.read(12) == b'RFB 003.008\n'
         self.sock.sendall(b'RFB 003.008\n')
         assert 1 in self.read(self.read(1)[0])
@@ -155,19 +200,18 @@ class StreamClient:
         return fixture.exact_read(self.sock, count)
 
     def request(self, incremental):
+        self.sent += 1
         self.sock.sendall(b'\x03' + struct.pack('!BHHHH', int(incremental), 0, 0, W, H))
 
-    def pump(self, seconds, rearm):
-        """Returns (partial, whole) update counts; re-arms like LibVNC unless held."""
+    def pump(self, count, rearm):
+        """Returns (partial, whole) update counts of so many ticks; re-arms like LibVNC unless held."""
         partial = whole = 0
-        deadline = time.monotonic() + seconds
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return partial, whole
-            readable, _, _ = select.select([self.sock], [], [], remaining)
-            if not readable:
-                return partial, whole
+        for _ in range(count):
+            wait_until(lambda: decided == self.sent)
+            ticks.tick()
+            if self.updates == server.animation_frames + server.sequence:
+                continue  # Nothing was outstanding.
+            self.updates += 1
             kind, rects = struct.unpack('!BxH', self.read(4))
             assert kind == 0 and rects == 1
             x, y, width, height, encoding = struct.unpack('!HHHHi', self.read(12))
@@ -179,25 +223,26 @@ class StreamClient:
             if rearm and not self.on_demand:
                 self.request(True)
             if whole and not rearm:
-                return partial, whole
+                break
+        return partial, whole
 
-    def idle(self, seconds):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            self.pump(0.05, rearm=True)
+    def idle(self, polls):
+        for _ in range(polls):
+            self.pump(1, rearm=True)
             if not self.on_demand:
                 self.request(True)
 
 results = []
 for mode, hold in (('stream', False), ('stream', True), ('on-demand', True)):
+    decided = 0
     server = fixture.RfbFixture(request_model='animating-latest-wins')
     client = StreamClient(server.port, mode == 'on-demand')
-    assert client.pump(0.3, rearm=True)[1] == 1  # the connect-time frame
-    client.idle(0.3)
+    assert client.pump(3, rearm=True)[1] == 1  # the connect-time frame
+    client.idle(6)
     client.request(False)
-    partial, whole = client.pump(0.6, rearm=not hold)
+    partial, whole = client.pump(6, rearm=not hold)
     client.sock.close()
-    server.finished.wait(3)
+    assert server.finished.wait(30)
     server.close()
     snapshot = server.snapshot()
     results.append({'mode': mode, 'hold': hold, 'fresh': whole > 0, 'partial': partial,

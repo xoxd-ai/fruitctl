@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { NativeExecutor } from '../lib/mcp/native.js';
 import { TargetLane, createBroker } from '../lib/broker/server.mjs';
 import { retirementDeadline, RETIREMENT_TIMEOUT_MS } from '../lib/deadlines.mjs';
+import { virtualTime } from './support/virtual-time.mjs';
 
 function deferred() {
   let resolve;
@@ -46,7 +47,8 @@ test('retirement inherits a monotonic cutoff and refuses malformed budgets', () 
   assert.throws(() => retirementDeadline({ deadline: Infinity }), /Invalid retirement deadline/);
 });
 
-test('native close bounds a child that ignores signals and retains its late actual closure', { timeout: 1500 }, async () => {
+test('native close bounds a child that ignores signals and retains its late actual closure', async t => {
+  virtualTime(t, { limitMs: 1500 });
   const { executor, child, exit, signals } = nativeFixture();
   let pendingError;
   executor.pending.set('owned', { reject: error => { pendingError = error; } });
@@ -72,7 +74,8 @@ test('native close bounds a child that ignores signals and retains its late actu
   await assert.rejects(closing, error => error === failure);
 });
 
-test('native close bounds undrained pipes after exit without signalling the exited child', { timeout: 1500 }, async () => {
+test('native close bounds undrained pipes after exit without signalling the exited child', async t => {
+  virtualTime(t, { limitMs: 1500 });
   const { executor, exit, signals } = nativeFixture({ exited: true });
   const closing = executor.close({ timeoutMs: 30 });
   await assert.rejects(closing, /Native owned exit unconfirmed/);
@@ -139,7 +142,8 @@ test('confirmed native close remains reusable as a receipt without repeating ter
   assert.equal(executor.closeState.failure, undefined);
 });
 
-test('idle retirement blocks new work immediately and keeps timeout sticky after late cleanup', { timeout: 1500 }, async t => {
+test('idle retirement blocks new work immediately and keeps timeout sticky after late cleanup', async t => {
+  virtualTime(t, { limitMs: 1500 });
   const retiring = deferred(), finishRelease = deferred(), finishClose = deferred();
   let executions = 0, closes = 0;
   const executor = {
@@ -174,7 +178,8 @@ test('idle retirement blocks new work immediately and keeps timeout sticky after
   assert.equal(closes, 1, 'late release cannot send another close or clear uncertainty');
 });
 
-test('healthy idle retirement shares release and close budget then permits the same owner again', { timeout: 1500 }, async t => {
+test('healthy idle retirement shares release and close budget then permits the same owner again', async t => {
+  const clock = virtualTime(t, { limitMs: 1500 });
   const retiring = deferred(), finishRelease = deferred();
   let deadline, releaseBudget, executions = 0, closes = 0;
   const lane = new TargetLane({}, async () => ({
@@ -188,6 +193,8 @@ test('healthy idle retirement shares release and close budget then permits the s
   await retiring.promise;
   const originalDeadline = lane.idleDeadline;
   assert.throws(() => lane.acquire('owner'), { code: 'target_idle_retiring' });
+  // The release spends part of the budget. A fresh one for the close would end later.
+  await clock.sleep(20);
   finishRelease.resolve();
   await lane.tail;
   assert.ok(releaseBudget > 0 && releaseBudget <= 200);
@@ -200,7 +207,8 @@ test('healthy idle retirement shares release and close budget then permits the s
   assert.equal(executions, 2);
 });
 
-test('lane close bounds the existing tail and retains forced closure after timeout', { timeout: 1500 }, async () => {
+test('lane close bounds the existing tail and retains forced closure after timeout', async t => {
+  virtualTime(t, { limitMs: 1500 });
   const finishTail = deferred(), finishClose = deferred();
   const calls = [];
   const lane = new TargetLane({});
@@ -391,7 +399,7 @@ test('repeated shorter broker close reaches a stalled lane and its exact owned n
   assert.equal(broker.server.listening, false);
 });
 
-test('broker teardown bounds all lanes together and never awaits late owned close after failure', { timeout: 1500 }, async t => {
+test('broker teardown bounds all lanes together and never awaits late owned close after failure', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'retire-'));
   await fs.chmod(directory, 0o700);
   const finishRelease = deferred(), finishClose = deferred();
@@ -409,6 +417,7 @@ test('broker teardown bounds all lanes together and never awaits late owned clos
     await stalled.forcedClose;
     await fs.rm(directory, { recursive: true });
   });
+  virtualTime(t, { limitMs: 1500 });
   const began = performance.now();
   const closing = broker.close({ timeoutMs: 40 });
   assert.equal(broker.server.listening, false, 'listener admission stops synchronously');
@@ -423,13 +432,14 @@ test('broker teardown bounds all lanes together and never awaits late owned clos
   assert.equal(broker.close(), closing);
 });
 
-test('broker close also bounds an unconfirmed listener callback', { timeout: 1500 }, async t => {
+test('broker close also bounds an unconfirmed listener callback', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'listener-'));
   await fs.chmod(directory, 0o700);
   const broker = await createBroker({ socketPath: path.join(directory, 's'), config: { targets: {} } });
   const close = broker.server.close.bind(broker.server);
   broker.server.close = () => close(); // Owned fixture deliberately loses the acknowledgement.
   t.after(() => fs.rm(directory, { recursive: true }));
+  virtualTime(t, { limitMs: 1500 });
   const closing = broker.close({ timeoutMs: 30 });
   await assert.rejects(closing, /Broker owned shutdown is unconfirmed/);
   assert.equal(broker.server.listening, false);

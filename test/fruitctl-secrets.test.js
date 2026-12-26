@@ -19,6 +19,7 @@ import { ActionObserver } from '../lib/broker/observe.mjs';
 import { McpSession } from '../lib/mcp/server.js';
 import { isPreAdmissionRefusal, requireNativeActions } from '../lib/mcp/capabilities.js';
 import { validateActionParameters } from '../tools/index.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const run = promisify(execFile);
 const SECRET = 'fixture-s3cret-value';
@@ -122,15 +123,20 @@ test('command provider never reads stderr, even when a tool floods it', async ()
   });
 });
 
-test('command provider kills a command that outlives its timeout', async t => {
+test('command provider kills a command that outlives its timeout', { timeout: 60000 }, async t => {
   const dir = await directory(t);
   const pidFile = path.join(dir, 'pid');
+  // The command is real. No time passes until it runs.
+  const clock = virtualTime(t, { held: true });
   const started = performance.now();
-  await assert.rejects(resolveSecret(command(
+  const timedOut = assert.rejects(resolveSecret(command(
     `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setTimeout(() => {}, 60000)`,
     { timeoutMs: 1000 })), reason('timeout'));
+  let pid;
+  while (!(pid = Number(await fs.readFile(pidFile, 'utf8').catch(() => '')))) await delay(5);
+  await clock.advance(1000);
+  await timedOut;
   assert.ok(performance.now() - started < 4000);
-  const pid = Number(await fs.readFile(pidFile, 'utf8'));
   for (let attempt = 0; attempt < 50; attempt++) {
     try { process.kill(pid, 0); } catch (error) { assert.equal(error.code, 'ESRCH'); return; }
     await delay(20);
@@ -317,16 +323,22 @@ test('a provider runs only after every pre-admission refusal, and a bad deadline
   assert.ok(!lane.releasing && lane.owner, 'the lease survives every refusal');
 });
 
-test('a cancel while the provider runs is a typed refusal, not a broker crash', async t => {
+test('a cancel while the provider runs is a typed refusal, not a broker crash', { timeout: 30000 }, async t => {
   const dir = await directory(t);
   const { calls, executor } = recordingExecutor();
-  const lane = new TargetLane({ secrets: { slow: countedSecret(path.join(dir, 'runs'), 2000) } }, async () => executor);
+  // The provider would answer long after this test, and the held clock never
+  // reaches its timeout, so only the cancel can end the wait.
+  virtualTime(t, { held: true });
+  const marker = path.join(dir, 'runs');
+  const lane = new TargetLane({ secrets: { slow: countedSecret(marker, 60000) } }, async () => executor);
   t.after(() => lane.close());
   lane.acquire('0a0a0a0a-0b0b-4c0c-8d0d-0e0e0e0e0e0e');
   const cancel = new AbortController();
-  setTimeout(() => cancel.abort(new Error('client cancelled')), 100);
-  await assert.rejects(lane.execute([{ action: 'type_secret', ref: 'slow' }], { signal: cancel.signal }),
+  const cancelled = assert.rejects(lane.execute([{ action: 'type_secret', ref: 'slow' }], { signal: cancel.signal }),
     error => error.code === 'secret_unavailable' && isPreAdmissionRefusal(error));
+  while (await runs(marker) === 0) await delay(5);
+  cancel.abort(new Error('client cancelled'));
+  await cancelled;
   // An unobserved rejection would surface here and fail the file.
   await delay(50);
   assert.deepEqual(calls, []);

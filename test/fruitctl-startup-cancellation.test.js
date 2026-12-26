@@ -7,8 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createBroker, TargetLane } from '../lib/broker/server.mjs';
 import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { NativeExecutor, createNativeExecutor } from '../lib/mcp/native.js';
+import { virtualTime } from './support/virtual-time.mjs';
 
-const ownedLinux = { skip: process.platform !== 'linux' && 'Owned-child PID/executable proof uses Linux /proc' };
+// The held clock below never ends a wait, so a hang ends at this runner timeout.
+const ownedLinux = { timeout: 120000, skip: process.platform !== 'linux' && 'Owned-child PID/executable proof uses Linux /proc' };
 
 // An owned Node child models only the controller's startup/NDJSON boundary.
 // It never connects to VNC, launches an application, or uses a real credential.
@@ -26,9 +28,14 @@ async function main() {
   const keepAlive = setInterval(() => {}, 1000);
   process.on('SIGTERM', () => {
     record('owned-term');
-    if (process.env.FRUITCTL_STARTUP_MODE === 'never-ready') {
+    if (process.env.FRUITCTL_STARTUP_MODE.startsWith('never-ready')) {
       setTimeout(() => { record('late-ready'); emit({ method: 'ready', params: { scaledWidth: 32, scaledHeight: 16 } }); }, 20);
-      setTimeout(() => process.exit(0), 180);
+      // A held child exits when the test lets it, or when the test is gone.
+      if (process.env.FRUITCTL_STARTUP_MODE === 'never-ready-held') setInterval(() => {
+        if (fs.existsSync(process.env.FRUITCTL_STARTUP_EVENTS + '.exit') ||
+            !fs.existsSync(process.env.FRUITCTL_STARTUP_EVENTS)) process.exit(0);
+      }, 5);
+      else setTimeout(() => process.exit(0), 180);
     } else process.exit(0);
   });
   record('started');
@@ -45,10 +52,14 @@ async function main() {
 main().catch(() => process.exit(70));
 `;
 
-async function waitUntil(predicate, message, timeoutMs = 1500) {
-  const deadline = performance.now() + timeoutMs;
+// What a real child does takes real time, also while a test holds the clock.
+const realNow = performance.now.bind(performance);
+
+// This limit ends only a hang. No product deadline is measured with it.
+async function waitUntil(predicate, message, timeoutMs = 60000) {
+  const deadline = realNow() + timeoutMs;
   while (!await predicate()) {
-    if (performance.now() >= deadline) assert.fail(message);
+    if (realNow() >= deadline) assert.fail(message);
     await delay(5);
   }
 }
@@ -76,10 +87,11 @@ async function fixture(t, mode = 'never-ready') {
     }
     await fs.rm(directory, { recursive: true, force: true });
   });
-  const events = async () => (await fs.readFile(eventsPath, 'utf8')).trim().split('\n').filter(Boolean).map(JSON.parse);
-  const ownership = async (timeoutMs = 1500) => {
+  // A child may be in the middle of its last line. Only ended lines count.
+  const events = async () => (await fs.readFile(eventsPath, 'utf8')).split('\n').slice(0, -1).map(line => JSON.parse(line));
+  const ownership = async () => {
     let started;
-    await waitUntil(async () => { started = (await events()).find(event => event.event === 'started'); return started; }, 'owned fixture did not start', timeoutMs);
+    await waitUntil(async () => { started = (await events()).find(event => event.event === 'started'); return started; }, 'owned fixture did not start');
     assert.equal(started.ppid, process.pid, 'the signal target must be this test process\'s own child');
     const status = await fs.readFile(`/proc/${started.pid}/status`, 'utf8');
     assert.match(status, new RegExp(`^PPid:\\s+${process.pid}$`, 'm'));
@@ -91,19 +103,21 @@ async function fixture(t, mode = 'never-ready') {
       uid: process.getuid(), executable: await fs.realpath(process.execPath), fixture: daemonPath }));
     return started.pid;
   };
-  return { directory, daemonPath, eventsPath, events, ownership,
+  const letExit = () => fs.writeFile(eventsPath + '.exit', '', { mode: 0o600 }).catch(() => {});
+  return { directory, daemonPath, eventsPath, events, ownership, letExit,
     profile: { daemonPath, credentialFile, vnc: { host: '127.0.0.1', port: 5900 } },
     env: { VNC_PASSWORD: 'synthetic-only-startup-fixture', FRUITCTL_STARTUP_EVENTS: eventsPath, FRUITCTL_STARTUP_MODE: mode } };
 }
 
 for (const trigger of ['abort', 'deadline']) {
   test(`cold broker ${trigger} retires an owned never-ready child, drains its queue and ignores late readiness`, ownedLinux, async t => {
-    const owned = await fixture(t);
+    const owned = await fixture(t, 'never-ready-held');
     // Establish owned-child identity before either request budget. Otherwise
     // the earlier work cutoff can correctly terminate a child before its PID
     // journal gets CPU. Readiness remains blocked and no input is dispatched.
     const prepared = new NativeExecutor({ env: owned.env, daemonPath: owned.daemonPath, emitDiagnostics: false });
     t.after(async () => {
+      await owned.letExit();
       try { await prepared.close({ graceful: false }); }
       catch (error) {
         // The retirement receipt stays uncertain after a late real exit.
@@ -114,7 +128,7 @@ for (const trigger of ['abort', 'deadline']) {
         await prepared.closed;
       }
     });
-    const pid = await owned.ownership(10000);
+    const pid = await owned.ownership();
     const socketPath = path.join(owned.directory, 's');
     const broker = await createBroker({ socketPath, config: { targets: { desktop: owned.profile } },
       factory: async (_profile, { signal, deadline, onExecutor }) => {
@@ -130,6 +144,8 @@ for (const trigger of ['abort', 'deadline']) {
       else await broker.close();
     });
     await Promise.all([a.opened, b.opened]);
+    // The child is real. Time passes only after the test has seen its answer.
+    const clock = virtualTime(t, { held: true });
     const controller = new AbortController();
     const startedAt = performance.now();
     const first = a.execute([{ action: 'key_tap', key: 'tab' }],
@@ -144,10 +160,22 @@ for (const trigger of ['abort', 'deadline']) {
     const queuedRejected = assert.rejects(queued, /revoked|released|unconfirmed/i);
     await waitUntil(() => lane.waiting === 2, 'second request did not enter the cold queue');
     if (trigger === 'abort') controller.abort(new Error('operator startup abort'));
+    // The work cutoff at half of the 225 ms the lane gets sends SIGTERM.
+    else await clock.advance(125);
+    await waitUntil(async () => (await owned.events()).some(event => event.event === 'late-ready'),
+      'the retired child did not announce its late readiness');
+    if (trigger === 'deadline') {
+      // SIGKILL follows inside the same cleanup budget, before it ends.
+      await clock.advance(85);
+      await prepared.closed;
+    }
     await firstRejected;
     const clientTerminalMs = performance.now() - startedAt;
     assert.ok(clientTerminalMs < 600, 'client cancellation must not wait for a fresh 30-second startup budget');
-    if (trigger === 'abort') await assert.rejects(b.execute([{ action: 'health' }]), /another session|releasing/i);
+    if (trigger === 'abort') {
+      await assert.rejects(b.execute([{ action: 'health' }]), /another session|releasing/i);
+      await owned.letExit();
+    }
     await queuedRejected;
     await waitUntil(() => lane.waiting === 0, 'cold queue did not drain');
     assert.equal(lane.controllers.size, 0);
@@ -190,8 +218,11 @@ for (const trigger of ['abort', 'deadline']) {
 
 test('native startup cancellation exposes and confirms its owned child before rejecting readiness', ownedLinux, async t => {
   const owned = await fixture(t);
+  virtualTime(t, { held: true });
   const controller = new AbortController();
   let executor;
+  // A failed startup may leave its child alive, which would hold this file open.
+  t.after(() => executor?.close({ graceful: false }));
   const starting = createNativeExecutor({ env: owned.env, daemonPath: owned.daemonPath,
     signal: controller.signal, deadline: performance.now() + 1000, onExecutor: value => { executor = value; } });
   const rejected = assert.rejects(starting, /owned startup abort/);

@@ -12,6 +12,7 @@ import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { attachMux, createRelay, sshArguments } from '../lib/broker/relay.mjs';
 import { readFrames } from '../lib/broker/protocol.mjs';
 import { prepareSocket, loadConfig } from '../lib/broker/paths.mjs';
+import { virtualTime } from './support/virtual-time.mjs';
 
 async function fixture(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'fruitctl-test-'));
@@ -71,11 +72,12 @@ test('cancellation retains acknowledged progress and never replays uncertain inp
   const client = new BrokerExecutor({ socketPath, target: 'desktop' });
   t.after(() => client.close());
   await client.opened;
+  const clock = virtualTime(t);
   const controller = new AbortController();
   const request = client.execute([{ action: 'click' }], { signal: controller.signal,
     onResponse: () => controller.abort(new Error('operator cancellation')) });
   await assert.rejects(request, error => error.responses.length === 1 && /operator/.test(error.message));
-  await delay(30);
+  await clock.sleep(30);
   assert.equal(calls, 1);
   assert.equal(closes, 1);
 });
@@ -134,10 +136,11 @@ test('protocol preserves split Unicode and rejects oversized frames', () => {
   assert.match(failure.message, /oversized/);
 });
 
-test('queue expiry cannot dispatch timed-out actions', async () => {
+test('queue expiry cannot dispatch timed-out actions', async t => {
+  const clock = virtualTime(t);
   const inputs = [];
   const lane = new TargetLane({}, async () => ({
-    async execute(actions) { inputs.push(actions[0].action); await delay(30); return []; }, async close() {}
+    async execute(actions) { inputs.push(actions[0].action); await clock.sleep(30); return []; }, async close() {}
   }));
   const first = lane.execute([{ action: 'first' }]);
   const expired = lane.execute([{ action: 'expired' }], { timeoutMs: 5 });

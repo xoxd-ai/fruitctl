@@ -9,7 +9,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { presentationLabels, unattestedLabels, RAW_PRESENTATION, nativeCapabilities,
   isPreAdmissionRefusal } from '../lib/mcp/capabilities.js';
-import { setTimeout as delay } from 'node:timers/promises';
 import net from 'node:net';
 import { readFrames, writeFrame } from '../lib/broker/protocol.mjs';
 import { createMcpServer, McpSession } from '../lib/mcp/server.js';
@@ -17,6 +16,7 @@ import { NativeExecutor } from '../lib/mcp/native.js';
 import { HostHelperExecutor } from '../lib/broker/host-helper.mjs';
 import { createBroker } from '../lib/broker/server.mjs';
 import { BrokerExecutor } from '../lib/broker/client.mjs';
+import { virtualTime } from './support/virtual-time.mjs';
 
 const presentationOf = (Class, state) =>
   Object.getOwnPropertyDescriptor(Class.prototype, 'presentation').get.call(state);
@@ -161,8 +161,9 @@ test('regression: a broker disconnect resets client labels to unknown', async t 
   await client.opened;
   await client.execute([{ action: 'wait' }]);
   assert.deepEqual(client.presentation, { route: 'host', indicator: 'present' });
+  const clock = virtualTime(t);
   await broker.close();
-  await delay(20);
+  await clock.sleep(20);
   assert.deepEqual(client.presentation, { route: 'unknown', indicator: 'unknown' });
   const result = await new McpSession(client).command({ action: 'wait' });
   assert.equal(result.isError, true);
@@ -196,6 +197,7 @@ test('regression: a local timeout or cancel resets labels and late frames cannot
   });
   await client.opened;
   assert.deepEqual(client.presentation, present);
+  virtualTime(t);
 
   await assert.rejects(client.execute([{ action: 'wait' }], { timeoutMs: 50 }), /deadline/);
   assert.deepEqual(client.presentation, { route: 'unknown', indicator: 'unknown' });

@@ -14,6 +14,7 @@ import { nativeCapabilities, requireNativeActions, preAdmissionRefusal } from '.
 import { BrokerExecutor } from '../lib/broker/client.mjs';
 import { createRelay } from '../lib/broker/relay.mjs';
 import { readFrames, writeFrame, errorRecord } from '../lib/broker/protocol.mjs';
+import { virtualTime } from './support/virtual-time.mjs';
 
 async function fixture() {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'fruitctl-review-'));
@@ -167,7 +168,7 @@ test('a client close frame stops later coalesced input before dispatch', async (
   }
 });
 
-test('broker shutdown stops admission before waiting for its owned executor cleanup', async () => {
+test('broker shutdown stops admission before waiting for its owned executor cleanup', async t => {
   const { directory, socketPath } = await fixture();
   let cleanupStarted;
   const cleanupReady = new Promise(resolve => { cleanupStarted = resolve; });
@@ -187,6 +188,7 @@ test('broker shutdown stops admission before waiting for its owned executor clea
   try {
     await first.opened;
     await first.execute([{ action: 'health' }]);
+    virtualTime(t);
     closing = broker.close();
     await cleanupReady;
     late = net.connect(socketPath);
@@ -219,11 +221,11 @@ async function waitUntil(predicate, message, timeoutMs = 1000) {
   const deadline = performance.now() + timeoutMs;
   while (!predicate()) {
     if (performance.now() >= deadline) assert.fail(message);
-    await delay(2);
+    await new Promise(resolve => setTimeout(resolve, 2));
   }
 }
 
-test('unconfirmed executor cleanup keeps every successor session blocked', async () => {
+test('unconfirmed executor cleanup keeps every successor session blocked', async t => {
   const { directory, socketPath } = await fixture();
   let unconfirmed = true;
   let starts = 0;
@@ -244,8 +246,9 @@ test('unconfirmed executor cleanup keeps every successor session blocked', async
   const b = new BrokerExecutor({ socketPath, target: 'desktop' });
   try {
     await Promise.all([a.opened, b.opened]);
+    const clock = virtualTime(t);
     await assert.rejects(a.execute([{ action: 'hold' }], { timeoutMs: 10 }));
-    await delay(30);
+    await clock.sleep(30);
     await assert.rejects(b.execute([{ action: 'screenshot' }]), /controlled|releasing|unconfirmed/i);
     assert.equal(starts, 1, 'a new native action cannot start after unconfirmed cleanup');
     unconfirmed = false;
@@ -314,6 +317,7 @@ test('100 broker fixture cycles preserve exclusive ownership and require confirm
     },
   });
   let broker = await makeBroker();
+  virtualTime(t);
   let lane = broker.lanes.get('desktop');
   const clients = new Set();
   try {
@@ -451,15 +455,16 @@ test('cancelling an active request revokes already queued input before another d
   }
 });
 
-test('expiry of a queued request cannot admit later input in the same turn', async () => {
+test('expiry of a queued request cannot admit later input in the same turn', async t => {
   const { directory, socketPath } = await fixture();
   const dispatched = [];
+  let clock;
   const broker = await createBroker({
     socketPath, config: { targets: { desktop: {} } },
     factory: async () => ({
       async execute(actions, { signal }) {
         dispatched.push(actions[0].action);
-        if (actions[0].action === 'slow') await delay(40, undefined, { signal });
+        if (actions[0].action === 'slow') await clock.sleep(40, { signal });
         return [];
       },
       async close() {},
@@ -468,6 +473,7 @@ test('expiry of a queued request cannot admit later input in the same turn', asy
   const client = new BrokerExecutor({ socketPath, target: 'desktop' });
   try {
     await client.opened;
+    clock = virtualTime(t);
     const outcomes = await Promise.allSettled([
       client.execute([{ action: 'slow' }]),
       client.execute([{ action: 'expired-input' }], { timeoutMs: 5 }),
@@ -634,7 +640,7 @@ test('SSH stdin pipe failure follows relay failure cleanup instead of escaping',
   }
 });
 
-test('relay shutdown waits for its owned SSH child and escalates a refused termination', async () => {
+test('relay shutdown waits for its owned SSH child and escalates a refused termination', async t => {
   const { directory } = await fixture();
   const signals = [];
   let child;
@@ -667,11 +673,12 @@ test('relay shutdown waits for its owned SSH child and escalates a refused termi
       return child;
     },
   });
+  const clock = virtualTime(t);
   let closing;
   try {
     let settled = false;
     closing = relay.close().then(() => { settled = true; });
-    await delay(25);
+    await clock.sleep(25);
     assert.equal(settled, false, 'closing the listener alone is not confirmed child cleanup');
     let deadlineTimer;
     try {
@@ -767,6 +774,7 @@ async function ownedRelayFixture(t, onKill = () => false) {
       return child;
     },
   });
+  virtualTime(t);
   const originalClose = relay.server.close.bind(relay.server);
   let heldListener;
   const holdListener = () => {

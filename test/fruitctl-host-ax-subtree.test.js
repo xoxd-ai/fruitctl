@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import { nativeFactory } from '../lib/broker/server.mjs';
 import { isPreAdmissionRefusal } from '../lib/mcp/capabilities.js';
 import { hostOnlyProfile, hostSequence, refusal, snapshot } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 const MENU = 'ax:77:0.0.8.1.34';
 const menuSnapshot = () => snapshot({ root: 'menu', generation: 5, node_count: 3,

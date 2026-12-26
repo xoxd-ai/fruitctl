@@ -57,10 +57,11 @@ def png(marks):
             chunk(b"IDAT", data) + chunk(b"IEND", b""))
 def pixels():
     # The menu-bar band is x 70-89, y 0-5. "fade": the indicator is mid-fade
-    # for 1.5 s after each connection. "band": the second connection's
+    # for 1.5 s after each connection. The first capture of the second one is
+    # mid-fade however late a loaded host takes it. "band": the second's
     # indicator differs for good. "outside": it also differs outside the band.
     marks = {(80, 2): 255}
-    if scene == "fade" and time.monotonic() - started < 1.5:
+    if scene == "fade" and (connection == count == 1 or time.monotonic() - started < 1.5):
         marks[(80, 2)] = 128
     if scene in ("band", "outside") and connection == 1:
         marks[(80, 2)] = 64
@@ -261,7 +262,7 @@ class DelayedLedgerSession(probe.DaemonSession):
     # Reproduce a scheduler pause of the former independent stderr reader.
     # A coordinated reader cannot pause stderr independently of its replies.
     def _stderr(self):
-        if not self.allow_stderr.wait(5):
+        if not self.allow_stderr.wait(60):
             raise RuntimeError('fixture never reached its second screenshot')
         super()._stderr()
     def rpc(self, method, timeout):
@@ -272,13 +273,13 @@ class DelayedLedgerSession(probe.DaemonSession):
         return super().rpc(method, timeout)
 output = pathlib.Path(sys.argv[3]); output.mkdir()
 argv = [sys.argv[2], '--rfb-request-mode', 'on-demand', '--rfb-wire-ledger', '--password-fd', '3']
-session = DelayedLedgerSession(0, argv, b'owned-repro-fixture', time.monotonic, output, 2)
+session = DelayedLedgerSession(0, argv, b'owned-repro-fixture', time.monotonic, output, 60)
 records = []
 try:
     session.await_ready()
     for index in range(2):
         records.append(probe.observe(session, index, {'phase': 'warm', 'session': 0, 'waitSeconds': 0},
-            0, {'capture_timeout': 2, 'save_images': False}, output))
+            0, {'capture_timeout': 30, 'save_images': False}, output))
 finally:
     session.allow_stderr.set()
     session.close()
@@ -292,7 +293,7 @@ test('a paused stderr reader cannot move one warm request into the next capture'
   const w = workspace();
   try {
     const result = spawnSync('python3', ['-I', '-B', '-c', delayedLedger, probe, w.daemon,
-      path.join(w.dir, 'delayed')], { encoding: 'utf8', timeout: 10000,
+      path.join(w.dir, 'delayed')], { encoding: 'utf8', timeout: 120000,
       env: { PATH: process.env.PATH,
         FAKE_CREDENTIAL_SHA256: createHash('sha256').update('owned-repro-fixture').digest('hex') } });
     assert.equal(result.status, 0, result.stderr);

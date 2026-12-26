@@ -7,6 +7,11 @@ import { nativeFactory } from '../lib/broker/server.mjs';
 import { windowRefusalDetail } from '../lib/broker/host-helper.mjs';
 import { TYPED_REFUSAL_CODES } from '../lib/mcp/capabilities.js';
 import { hostOnlyProfile, hostSequence } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 const LOGIC = 'com.apple.logic10';
 const detail = (extra = {}) => ({ schema: 'fruitctl.host-window-refusal.v1', owner_pid: 524, owner_name: 'cmux',

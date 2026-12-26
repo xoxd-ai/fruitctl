@@ -9,6 +9,11 @@ import { TargetLane } from '../lib/broker/server.mjs';
 import { createHostHelperExecutor } from '../lib/broker/host-helper.mjs';
 import { nativeCapabilities } from '../lib/mcp/capabilities.js';
 import { hostBinding, hostSequence } from './host-mock.mjs';
+import { virtualTimeInFile } from './support/virtual-time.mjs';
+
+// The Host's permit, renewals and receipts have deadlines. The test sets their
+// order, not the scheduler of the machine it runs on.
+virtualTimeInFile(import.meta.filename);
 
 // Matches the mock Host's capture geometry.
 const mapping = { qualificationReceipt: 'test-fixture:explicit-geometry-proof', displayId: 42,

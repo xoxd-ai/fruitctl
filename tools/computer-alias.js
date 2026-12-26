@@ -14,6 +14,8 @@
 
 import { z } from 'zod';
 import { unknownField } from './index.js';
+import { empty, quoted } from '../lib/mcp/action-fields.js';
+import { MODIFIER_CLICK_REQUIRES } from '../lib/mcp/capabilities.js';
 
 export const COMPUTER_TOOL_NAME = 'computer';
 
@@ -150,7 +152,6 @@ function secondsToMs(value, action, { min = 50 } = {}) {
 // so a modifier click also requires hold_key to be advertised. Double/triple
 // clicks, scrolls and moves with modifiers are refused rather than emulated.
 const MODIFIER_KEYS = new Set(['shift', 'rshift', 'ctrl', 'rctrl', 'alt', 'ralt', 'cmd', 'rcmd']);
-export const MODIFIER_CLICK_REQUIRES = 'hold_key';
 // A drag holds Shift only, and only on the Host input route (#180). The Host
 // presses it before the button, lifts it after and lifts it first on a stop.
 // Only that route advertises activate_app. An older raw controller ignores the
@@ -189,8 +190,37 @@ function dragModifiers(value, action) {
 
 // ── Anthropic computer tool ──────────────────────────────────────────────────
 
+// app and window go beside any action of either shape (see inputTarget).
+const TARGET_FIELDS = ['action', 'app', 'window'];
+const CLICK_FIELDS = ['coordinate', 'text'];
+// The fields each action takes beside those (TIN-5385). Any other field was
+// dropped and the call answered OK, so type {text, coordinate} typed at whatever
+// had focus. `text` on a double click, triple click, move or scroll asks for a
+// modifier, and withoutModifiers refuses it. left_mouse_down and left_mouse_up
+// are always refused, so they have no row.
+const ANTHROPIC_FIELDS = new Map(Object.entries({
+  screenshot: [], left_click: CLICK_FIELDS, right_click: CLICK_FIELDS, middle_click: CLICK_FIELDS,
+  double_click: CLICK_FIELDS, triple_click: CLICK_FIELDS, mouse_move: CLICK_FIELDS,
+  left_click_drag: ['start_coordinate', 'coordinate', 'text'], key: ['text'], hold_key: ['text', 'duration'],
+  type: ['text'], scroll: ['coordinate', 'scroll_direction', 'scroll_amount', 'text'], cursor_position: [],
+  zoom: ['region'], wait: ['duration'],
+}));
+
+// The fields of a call that nothing would read. An empty one asks for nothing.
+const unusedFields = (input, fields) => Object.keys(input)
+  .filter(name => !TARGET_FIELDS.includes(name) && !fields.includes(name) && !empty(input[name]));
+
+function checkAnthropicFields(input) {
+  const { action } = input;
+  const fields = ANTHROPIC_FIELDS.get(action);
+  if (!fields) return; // anthropicSteps refuses the action itself.
+  const unused = unusedFields(input, fields);
+  if (unused.length) throw invalid(action, `Nothing was sent. ${action} does not use field ${quoted(unused)}`);
+}
+
 function anthropicSteps(input) {
   const action = input.action;
+  checkAnthropicFields(input);
   const at = () => point(input.coordinate, action, 'coordinate');
   switch (action) {
     case 'screenshot': return [{ action: 'screenshot' }];
@@ -396,10 +426,11 @@ export function translateComputerAction(input) {
     // A refusal names what the caller asked for, including modifiers.
     if (plan.steps.some(step => step.modifiers)) plan.label = `${raw} with modifiers`;
   } else if (raw && typeof raw === 'object' && !Array.isArray(raw) && typeof raw.type === 'string') {
-    // `text` belongs to the Anthropic shape. An OpenAI action never reads it.
-    if (input.text !== undefined && input.text !== '') {
-      throw invalid(raw.type, 'Nothing was sent. Field "text" beside an OpenAI action object is not used. ' +
-        `Typed text goes inside it. ${MODIFIER_ACTIONS}`);
+    // The other fields belong to the Anthropic shape. An OpenAI action never reads them.
+    const unused = unusedFields(input, []);
+    if (unused.length) {
+      throw invalid(raw.type, `Nothing was sent. Field ${quoted(unused)} beside an OpenAI action object is not used. ` +
+        (unused.includes('text') ? `Typed text goes inside it. ${MODIFIER_ACTIONS}` : 'Its fields go inside it'));
     }
     plan = { shape: 'openai', action: raw.type, steps: openaiSteps(raw) };
     if (raw.type === 'drag' && plan.steps.length > 1) plan.label = 'drag with a multi-point path';
@@ -457,6 +488,7 @@ export function computerTool() {
       '  {type:"scroll",x,y,scroll_x,scroll_y}.',
       'Both shapes: optional app (bundle ID) and window (focused window title) name the Host',
       '  route input target. A target with several hostInput applications needs app.',
+      'A field that the action does not use is refused by name as invalid_arguments. Nothing is sent.',
       '',
       'Actions the connected backend does not advertise fail with code unsupported_action.',
       'Results carry route and indicator labels. Verify input with a new screenshot.',

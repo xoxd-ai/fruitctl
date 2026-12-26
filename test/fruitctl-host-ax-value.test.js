@@ -183,13 +183,14 @@ test('the MCP schema takes value and steps only on their own actions', () => {
   assert.throws(() => validateActionParameters({ action: 'set_element_value', ref: REF }), /Missing value/);
   assert.throws(() => validateActionParameters({ action: 'step_element', ref: REF }), /Missing steps/);
   assert.throws(() => validateActionParameters({ action: 'step_element', ref: REF, steps: 0 }), /must not be 0/);
-  assert.throws(() => validateActionParameters({ action: 'click_element', ref: REF, value: 1 }), /value applies/);
+  assert.throws(() => validateActionParameters({ action: 'click_element', ref: REF, value: 1 }),
+    /does not use field "value"\. It is a field of set_element_value and enter_element_value/);
   assert.throws(() => validateActionParameters({ action: 'set_element_value', ref: REF, value: 1, steps: 1 }),
-    /steps applies/);
+    /does not use field "steps"\. It is a field of step_element/);
   assert.throws(() => validateActionParameters({ action: 'set_element_value', ref: 'secret', value: 1 }),
     /element ref/);
   assert.throws(() => validateActionParameters({ action: 'set_element_value', ref: REF, value: 1, window: 'x' }),
-    /window applies/);
+    /does not use field "window"/);
 });
 
 test('a lease lost after an AX call retires the lane with the count', async () => {

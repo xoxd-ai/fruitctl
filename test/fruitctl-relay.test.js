@@ -275,7 +275,7 @@ test('a bridge loss reaches the agent as a typed MCP code; a later call reconnec
   await executor.opened;
   const session = new McpSession(executor);
 
-  const queued = session.queue({ actions: [{ action: 'wait', duration: 1 }] });
+  const queued = session.queue({ actions: [{ action: 'wait', ms: 50 }] });
   await waitUntil(() => children[0].packets.length === 2, 'execute forwarded');
   children[0].exit(255, 'Connection to darwin-bridge closed by remote host.\r\n');
   const inFlight = await queued;

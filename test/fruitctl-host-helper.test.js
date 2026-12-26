@@ -604,7 +604,9 @@ test('a settle time beyond the operation deadline fails as typed input_not_ready
 });
 
 test('a mouse hold batch carries one native scope through every call and ends with release_holds', async () => {
-  const { executor, vnc } = await fixture({ config: { ...configuration(), mapping } });
+  const { executor, vnc } = await fixture({ config: { ...configuration(), mapping }, nativeOptions: {
+    capabilities: ['health', 'adopt_observation', 'begin_input_permit', 'grant_input_permit', 'release_holds', 'wait',
+      'mouse_down', 'mouse_move', 'mouse_up', 'mouse_click', 'hold_key', 'cursor_position'] } });
   try {
     const actions = [{ action: 'mouse_down', x: 2, y: 3, button: 'right' }, { action: 'mouse_move', x: 9, y: 9 },
       { action: 'wait', ms: 50 }, { action: 'mouse_up', button: 'right' }];
@@ -626,11 +628,41 @@ test('a mouse hold batch carries one native scope through every call and ends wi
   } finally { await executor.close(); }
 });
 
+// TIN-5385: a VNC target with Host capture takes its input over VNC.
+test('a dropped field, or a key or click the VNC controller would send plainer, is refused before any call', async () => {
+  const { executor, vnc } = await fixture({ config: { ...configuration(), mapping } });
+  try {
+    for (const [action, code] of [
+      [{ action: 'key_tap', key: 'r', keys: ['cmd'] }, 'invalid_input'],
+      [{ action: 'key_combo', key: 'cmd', keys: ['r'] }, 'invalid_input'],
+      [{ action: 'key_combo', keys: ['r', 'cmd'] }, 'invalid_input'],
+      [{ action: 'mouse_click', x: 1, y: 1, key: 'shift' }, 'invalid_input'],
+      [{ action: 'key_tap', key: 'R' }, 'unsupported_on_route'],
+      [{ action: 'mouse_double_click', x: 1, y: 1, button: 'right' }, 'unsupported_on_route'],
+    ]) {
+      await assert.rejects(executor.execute([{ action: 'key_tap', key: 'tab' }, action]),
+        error => isPreAdmissionRefusal(error) && error.code === code && /^Nothing was sent\./.test(error.message),
+        JSON.stringify(action));
+    }
+    assert.deepEqual(vnc.calls, []);
+    await executor.execute([{ action: 'key_combo', keys: ['cmd', 'r'] }]);
+    assert.deepEqual(vnc.calls.at(-1), { action: 'key_combo', keys: ['cmd', 'r'] });
+  } finally { await executor.close(); }
+  const older = await fixture({ config: { ...configuration(), mapping }, nativeOptions: {
+    capabilities: ['health', 'adopt_observation', 'begin_input_permit', 'grant_input_permit', 'mouse_click'] } });
+  try {
+    await assert.rejects(older.executor.execute([{ action: 'mouse_click', x: 1, y: 1, modifiers: ['cmd'] }]),
+      error => isPreAdmissionRefusal(error) && error.code === 'unsupported_action' && /"modifiers"/.test(error.message));
+    assert.deepEqual(older.vnc.calls, []);
+  } finally { await older.executor.close(); }
+});
+
 test('cursor_position and new input actions require the qualified mapping; holds require native release_holds', async () => {
   const unmapped = await fixture();
   try {
-    for (const action of ['cursor_position', 'triple_click', 'hold_key', 'mouse_down']) {
-      await assert.rejects(unmapped.executor.execute([{ action, x: 1, y: 1, key: 'a', duration_ms: 10 }]),
+    for (const action of [{ action: 'cursor_position' }, { action: 'triple_click', x: 1, y: 1 },
+      { action: 'hold_key', key: 'a', duration_ms: 10 }, { action: 'mouse_down', x: 1, y: 1 }]) {
+      await assert.rejects(unmapped.executor.execute([action]),
         /input mapping is not qualified/);
     }
     assert.deepEqual(unmapped.vnc.calls, []);

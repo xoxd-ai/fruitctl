@@ -14,6 +14,7 @@
  */
 
 import { z } from 'zod';
+import { fieldRefusal, comboOrderRefusal } from '../lib/mcp/action-fields.js';
 
 // A schema never sees a field named __proto__: the SDK parses every call through
 // a zod record, which skips it, and a passthrough object takes its value as the
@@ -138,13 +139,15 @@ const commandRef = () => z.string()
   .describe('type_secret: operator-allowlisted secret name (never the secret itself); ' +
     'click_element / focus_element / set_element_value / step_element / enter_element_value: an element ref from the latest ax_snapshot');
 
-const HOST_APP_ACTIONS = new Set(['mouse_click', 'mouse_double_click', 'triple_click', 'mouse_move', 'hover',
-  'mouse_drag', 'scroll', 'key_tap', 'key_combo', 'key_type', 'activate_app']);
-// #161: Host route element value actions. They take app, never window.
-const HOST_VALUE_ACTIONS = new Set(['set_element_value', 'step_element', 'enter_element_value']);
-const AX_REF_ACTIONS = new Set(['click_element', 'focus_element', 'show_menu_element', ...HOST_VALUE_ACTIONS]);
+const AX_REF_ACTIONS = new Set(['click_element', 'focus_element', 'show_menu_element',
+  'set_element_value', 'step_element', 'enter_element_value']);
+
+const invalidArguments = message => Object.assign(new Error(message), { code: 'invalid_arguments' });
 
 export function validateActionParameters(input) {
+  // First, because a field in the wrong place is often why another is missing.
+  const dropped = fieldRefusal(input);
+  if (dropped) throw invalidArguments(dropped);
   const required = {
     mouse_click: ['x', 'y'], mouse_double_click: ['x', 'y'], triple_click: ['x', 'y'],
     mouse_move: ['x', 'y'], hover: ['x', 'y'],
@@ -168,7 +171,6 @@ export function validateActionParameters(input) {
   }
   // D16: a secret is named, never sent. The broker resolves the ref.
   if (input.action === 'type_secret') {
-    if (input.text !== undefined) throw new Error('type_secret takes a ref, never text');
     if ((input.x === undefined) !== (input.y === undefined)) throw new Error('type_secret takes both x and y or neither');
   }
   if (input.action === 'wait_for_stable' && input.stable_ms > input.timeout_ms) {
@@ -179,33 +181,12 @@ export function validateActionParameters(input) {
     throw new Error('Missing key or nonempty keys for key_combo');
   }
   if (['key_tap', 'key_combo', 'hold_key'].includes(input.action)) assertKnownKeys(input);
+  const order = comboOrderRefusal(input);
+  if (order) throw invalidArguments(order);
   if (input.action === 'mouse_up' && (input.x === undefined) !== (input.y === undefined)) {
     throw new Error('mouse_up takes both x and y or neither');
   }
-  if (input.format !== undefined && input.action !== 'screenshot') {
-    throw new Error(`format applies only to screenshot, not ${input.action}`);
-  }
-  if (input.window !== undefined && !HOST_APP_ACTIONS.has(input.action)) {
-    throw new Error(`window applies only to Host route input, not ${input.action}`);
-  }
-  if (input.value !== undefined && input.action !== 'set_element_value' && input.action !== 'enter_element_value') {
-    throw new Error(`value applies only to set_element_value and enter_element_value, not ${input.action}`);
-  }
-  if (input.steps !== undefined && input.action !== 'step_element') {
-    throw new Error(`steps applies only to step_element, not ${input.action}`);
-  }
   if (input.action === 'step_element' && input.steps === 0) throw new Error('step_element steps must not be 0');
-  if (input.app !== undefined && !HOST_APP_ACTIONS.has(input.action) && !HOST_VALUE_ACTIONS.has(input.action)) {
-    throw new Error(`app applies only to Host route input, not ${input.action}`);
-  }
-  // #180: a modifier-drag (a plug-in's Shift fine mode) runs on the Host
-  // route; the VNC route refuses it before admission.
-  if (input.modifiers !== undefined && input.action !== 'mouse_click' && input.action !== 'mouse_drag') {
-    throw new Error(`modifiers apply only to mouse_click and mouse_drag, not ${input.action}`);
-  }
-  if ((input.fine_dx !== undefined || input.fine_dy !== undefined) && input.action !== 'mouse_drag') {
-    throw new Error(`fine_dx and fine_dy apply only to mouse_drag, not ${input.action}`);
-  }
   if ((input.fine_dx !== undefined || input.fine_dy !== undefined) &&
       (input.toX !== undefined || input.toY !== undefined)) {
     throw new Error('mouse_drag takes toX and toY, or fine_dx and fine_dy, not both');
@@ -252,8 +233,8 @@ export function vncCommandTool() {
       '  zoom           {x, y, width, height, max_dimension?} → fresh native-resolution PNG of a region',
       '  wait_for_stable {stable_ms, timeout_ms, regions?, ignore?} → fresh captures until unchanged',
       '  mouse_click    {x, y, button?, modifiers?} → click (left|right|middle), e.g. modifiers ["shift"]',
-      '  mouse_double_click {x, y}               → double click',
-      '  triple_click   {x, y}                   → triple click (e.g. select a line)',
+      '  mouse_double_click {x, y, button?}      → double click (VNC route: left button only)',
+      '  triple_click   {x, y, button?}          → triple click (e.g. select a line; VNC route: left button only)',
       '  mouse_move     {x, y}                   → move cursor',
       '  hover          {x, y}                   → move cursor + settle wait',
       '  nudge          {dx, dy}                 → relative cursor move',
@@ -264,7 +245,8 @@ export function vncCommandTool() {
       '  cursor_position                         → fruitctl-tracked pointer position (not the server cursor)',
       '  mouse_down / mouse_up                   → action_queue only (refused here); see action_queue',
       '  key_tap        {key}                    → single key press (enter|escape|tab|space|...)',
-      '  key_combo      {key} or {keys:[...]}    → modifier combo (e.g. "cmd+c" or ["cmd","shift","3"])',
+      '  key_combo      {key} or {keys:[...]}    → modifiers, then one key (e.g. "cmd+c" or ["cmd","shift","3"]);',
+      '                                            never both fields',
       '  hold_key       {key, duration_ms}       → hold one key, released before the call returns',
       '  key_type       {text}                   → type text; with input.pasteUnmappable, untypable text is pasted',
       '  paste          {text}                   → paste text via clipboard',
@@ -297,6 +279,10 @@ export function vncCommandTool() {
       '  health                                  → connection status + display info',
       '  shutdown                                → graceful daemon exit',
       '',
+      'Each action takes only its own fields. A field it does not use is refused by name and nothing is sent.',
+      'A modified key is key_combo. A modified click is mouse_click with modifiers. A modified drag is mouse_drag',
+      'with modifiers ["shift"], on the Host route only. No scroll, double or triple click holds a modifier.',
+      '',
       'Hold one session for the whole job, send input as action_queue batches and verify at the end of each.',
       'Send a single input here only on an unknown screen or dialog, or if action_queue does not take it.',
       'Observations are always fresh captures; a capture failure is a typed stale_screen error.',
@@ -326,8 +312,9 @@ export function vncCommandTool() {
         .describe('mouse_drag on the Host route: end offset from y in framebuffer pixels, instead of toY'),
       modifiers: modifiers(),
       duration_ms: durationMs(),
-      key: z.string().optional().describe('Key name or combo string (e.g. "cmd+c")'),
-      keys: z.array(z.string()).optional().describe('Array of key names for combo (e.g. ["cmd","shift","3"])'),
+      key: z.string().optional().describe('key_tap, hold_key: one key name. key_combo: a combo string (e.g. "cmd+c")'),
+      keys: z.array(z.string()).optional()
+        .describe('key_combo only, instead of key: modifiers, then one key (e.g. ["cmd","shift","3"])'),
       text: z.string().optional().describe('Text to type or paste'),
       ref: commandRef(),
       app: appBundle(),
@@ -413,8 +400,9 @@ export function actionQueueTool() {
     button: button(),
     modifiers: modifiers(),
     duration_ms: durationMs(),
-    key: z.string().optional().describe('Key name or combo string (e.g. "ctrl+c")'),
-    keys: z.array(z.string()).optional().describe('Array of key names for combo'),
+    key: z.string().optional().describe('key_tap, hold_key: one key name. key_combo: a combo string (e.g. "ctrl+c")'),
+    keys: z.array(z.string()).optional()
+      .describe('key_combo only, instead of key: modifiers, then one key (e.g. ["ctrl","c"])'),
     text: z.string().optional().describe('Text to type or paste'),
     ref: secretRef(),
     app: appBundle(),
@@ -443,6 +431,8 @@ export function actionQueueTool() {
       'Execute multiple VNC actions in sequence. Returns text results only (no screenshots).',
       'The batch has one 30-second deadline and stops on first error.',
       'The normal way to send input. Hold one session, send queue after queue and observe afresh after each.',
+      'A step takes only the fields its action uses. One other field refuses the whole queue before its first step.',
+      'Hold a modifier with key_combo, or with modifiers on mouse_click or mouse_drag. See vnc_command.',
       'On the raw route a step may carry expect {change_in?: {x,y,width,height}, stable_ms?, timeout_ms?}, checked with',
       'fresh captures after the step; an unmet expectation stops the batch with error code -32012.',
       '',

@@ -185,9 +185,10 @@ test('the MCP schema takes modifiers and fine offsets on mouse_drag', () => {
   assert.throws(() => validateActionParameters({ action: 'mouse_drag', x: 1, y: 1 }), /Missing toX/);
   assert.throws(() => validateActionParameters({ action: 'mouse_drag', x: 1, y: 1, toX: 2, toY: 2, fine_dx: 1 }),
     /not both/);
-  assert.throws(() => validateActionParameters({ action: 'mouse_move', x: 1, y: 1, fine_dx: 1 }), /only to mouse_drag/);
+  assert.throws(() => validateActionParameters({ action: 'mouse_move', x: 1, y: 1, fine_dx: 1 }),
+    /does not use field "fine_dx"\. It is a field of mouse_drag/);
   assert.throws(() => validateActionParameters({ action: 'scroll', x: 1, y: 1, direction: 'up', modifiers: ['shift'] }),
-    /mouse_click and mouse_drag/);
+    /does not use field "modifiers"\. Held keys go in modifiers, only on mouse_click and mouse_drag/);
 });
 
 test('a refused request re-arms the idle period, and health checks do not hold it', async () => {

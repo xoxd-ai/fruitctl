@@ -655,9 +655,9 @@ and doctor findings in `lib/install/` are not error codes and are not scanned.
 | `-32014` | daemon | `clipboard_unavailable`: `clipboard_read` failed or is off; `data.reason` |
 | `-32020` | Host route | A per-call Host refusal on the wire; its typed code is `data.code`, which MCP reports as the error code |
 | `unsupported_action` | broker, MCP, `computer` alias | The backend does not offer the action |
-| `invalid_arguments` | `computer` alias | The alias call's arguments are malformed; no input was sent |
+| `invalid_arguments` | tool layer, `computer` alias | A step carries a field its action does not use, or the alias call's arguments are malformed; no input was sent |
 | `unsupported_key` | `computer` alias | A key name has no mapping; no input was sent |
-| `unsupported_on_route` | broker | The action exists only on the other route |
+| `unsupported_on_route` | broker, native executor | The action, or what one of its fields asks for, exists only on the other route |
 | `unsupported_expectation` | MCP | The step cannot carry the requested `expect` |
 | `invalid_deadline` | broker | `timeoutMs` is not a positive number of milliseconds |
 | `target_idle_retiring` | broker | The owner's idle connection is closing; retry |
@@ -678,7 +678,7 @@ and doctor findings in `lib/install/` are not error codes and are not scanned.
 | `accessibility_root_unavailable` | Host | The `ax_snapshot` root (focused window or open menu) is absent; nothing was read |
 | `credential_unavailable` | broker | The VNC credential provider failed at startup |
 | `release_unconfirmed` | broker, relay, executors | Release is unconfirmed; the target stays revoked until reconciled |
-| `invalid_input` | broker | A Host input action's coordinates, keys, text or scroll are invalid; nothing was sent |
+| `invalid_input` | broker, native executor | An action carries a field it does not use, or a Host input action's coordinates, keys, text or scroll are invalid; nothing was sent |
 | `host_busy` | broker | After an idle release, another session holds the Host's lease; nothing was sent and the lane is kept |
 | `agent_idle_released` | Host | The Host ended the activity after 660 s with no agent request (#177). The lane retires. The next call fails with this code, and the call after it begins a new lane |
 | `input_target_not_allowed` | broker | The action's `app` is not one of the target's `hostInput.applications` |

@@ -62,13 +62,13 @@ packages.
 
 | Package | Version | Use | SPDX license | Exact upstream notice |
 |---|---|---|---|---|
-| `@hono/node-server` | 1.19.17 | runtime | MIT | [notice](LICENSES/npm/_hono_node-server@1.19.17/LICENSE) |
+| `@hono/node-server` | 2.1.6 | runtime | MIT | [notice](LICENSES/npm/_hono_node-server@2.1.6/LICENSE) |
 | `@modelcontextprotocol/sdk` | 1.32.1 | runtime | MIT | [notice](LICENSES/npm/_modelcontextprotocol_sdk@1.32.1/LICENSE) |
 | `@types/node` | 25.2.3 | development | MIT | [notice](LICENSES/npm/_types_node@25.2.3/LICENSE) |
 | `accepts` | 2.0.0 | runtime | MIT | [notice](LICENSES/npm/accepts@2.0.0/LICENSE) |
 | `ajv` | 8.18.0 | runtime | MIT | [notice](LICENSES/npm/ajv@8.18.0/LICENSE) |
 | `ajv-formats` | 3.0.1 | runtime | MIT | [notice](LICENSES/npm/ajv-formats@3.0.1/LICENSE) |
-| `body-parser` | 2.3.0 | runtime | MIT | [notice](LICENSES/npm/body-parser@2.3.0/LICENSE) |
+| `body-parser` | 2.4.0 | runtime | MIT | [notice](LICENSES/npm/body-parser@2.4.0/LICENSE) |
 | `content-type` | 2.1.0 | runtime | MIT | [notice](LICENSES/npm/content-type@2.1.0/LICENSE) |
 | `bytes` | 3.1.2 | runtime | MIT | [notice](LICENSES/npm/bytes@3.1.2/LICENSE) |
 | `call-bind-apply-helpers` | 1.0.2 | runtime | MIT | [notice](LICENSES/npm/call-bind-apply-helpers@1.0.2/LICENSE) |
@@ -78,7 +78,7 @@ packages.
 | `cookie` | 0.7.2 | runtime | MIT | [notice](LICENSES/npm/cookie@0.7.2/LICENSE) |
 | `cookie-signature` | 1.2.2 | runtime | MIT | [notice](LICENSES/npm/cookie-signature@1.2.2/LICENSE) |
 | `cors` | 2.8.6 | runtime | MIT | [notice](LICENSES/npm/cors@2.8.6/LICENSE) |
-| `cross-spawn` | 7.0.6 | runtime | MIT | [notice](LICENSES/npm/cross-spawn@7.0.6/LICENSE) |
+| `cross-spawn` | 7.1.2 | runtime | MIT | [notice](LICENSES/npm/cross-spawn@7.1.2/LICENSE) |
 | `debug` | 4.4.3 | runtime | MIT | [notice](LICENSES/npm/debug@4.4.3/LICENSE) |
 | `depd` | 2.0.0 | runtime | MIT | [notice](LICENSES/npm/depd@2.0.0/LICENSE) |
 | `dunder-proto` | 1.0.1 | runtime | MIT | [notice](LICENSES/npm/dunder-proto@1.0.1/LICENSE) |
@@ -94,7 +94,7 @@ packages.
 | `express` | 5.2.1 | runtime | MIT | [notice](LICENSES/npm/express@5.2.1/LICENSE) |
 | `express-rate-limit` | 8.5.2 | runtime | MIT | [notice](LICENSES/npm/express-rate-limit@8.5.2/license.md) |
 | `fast-deep-equal` | 3.1.3 | runtime | MIT | [notice](LICENSES/npm/fast-deep-equal@3.1.3/LICENSE) |
-| `fast-uri` | 3.1.8 | runtime | BSD-3-Clause | [notice](LICENSES/npm/fast-uri@3.1.8/LICENSE) |
+| `fast-uri` | 3.1.9 | runtime | BSD-3-Clause | [notice](LICENSES/npm/fast-uri@3.1.9/LICENSE) |
 | `finalhandler` | 2.1.1 | runtime | MIT | [notice](LICENSES/npm/finalhandler@2.1.1/LICENSE) |
 | `forwarded` | 0.2.0 | runtime | MIT | [notice](LICENSES/npm/forwarded@0.2.0/LICENSE) |
 | `fresh` | 2.0.0 | runtime | MIT | [notice](LICENSES/npm/fresh@2.0.0/LICENSE) |
@@ -104,11 +104,11 @@ packages.
 | `gopd` | 1.2.0 | runtime | MIT | [notice](LICENSES/npm/gopd@1.2.0/LICENSE) |
 | `has-symbols` | 1.1.0 | runtime | MIT | [notice](LICENSES/npm/has-symbols@1.1.0/LICENSE) |
 | `hasown` | 2.0.4 | runtime | MIT | [notice](LICENSES/npm/hasown@2.0.4/LICENSE) |
-| `hono` | 4.13.7 | runtime | MIT | [notice](LICENSES/npm/hono@4.13.7/LICENSE) |
+| `hono` | 4.13.28 | runtime | MIT | [notice](LICENSES/npm/hono@4.13.28/LICENSE) |
 | `http-errors` | 2.0.1 | runtime | MIT | [notice](LICENSES/npm/http-errors@2.0.1/LICENSE) |
-| `iconv-lite` | 0.7.2 | runtime | MIT | [notice](LICENSES/npm/iconv-lite@0.7.2/LICENSE) |
+| `iconv-lite` | 0.7.3 | runtime | MIT | [notice](LICENSES/npm/iconv-lite@0.7.3/LICENSE) |
 | `inherits` | 2.0.4 | runtime | ISC | [notice](LICENSES/npm/inherits@2.0.4/LICENSE) |
-| `ip-address` | 10.7.3 | runtime | MIT | [notice](LICENSES/npm/ip-address@10.7.3/LICENSE) |
+| `ip-address` | 10.7.5 | runtime | MIT | [notice](LICENSES/npm/ip-address@10.7.5/LICENSE) |
 | `ipaddr.js` | 1.9.1 | runtime | MIT | [notice](LICENSES/npm/ipaddr.js@1.9.1/LICENSE) |
 | `is-promise` | 4.0.0 | runtime | MIT | [notice](LICENSES/npm/is-promise@4.0.0/LICENSE) |
 | `isexe` | 2.0.0 | runtime | ISC | [notice](LICENSES/npm/isexe@2.0.0/LICENSE) |
@@ -131,7 +131,7 @@ packages.
 | `path-to-regexp` | 8.4.2 | runtime | MIT | [notice](LICENSES/npm/path-to-regexp@8.4.2/LICENSE) |
 | `pkce-challenge` | 5.0.1 | runtime | MIT | [notice](LICENSES/npm/pkce-challenge@5.0.1/LICENSE) |
 | `proxy-addr` | 2.0.8 | runtime | MIT | [notice](LICENSES/npm/proxy-addr@2.0.8/LICENSE) |
-| `qs` | 6.16.0 | runtime | BSD-3-Clause | [notice](LICENSES/npm/qs@6.16.0/LICENSE.md) |
+| `qs` | 6.17.1 | runtime | BSD-3-Clause | [notice](LICENSES/npm/qs@6.17.1/LICENSE.md) |
 | `range-parser` | 1.2.1 | runtime | MIT | [notice](LICENSES/npm/range-parser@1.2.1/LICENSE) |
 | `raw-body` | 3.0.2 | runtime | MIT | [notice](LICENSES/npm/raw-body@3.0.2/LICENSE) |
 | `require-from-string` | 2.0.2 | runtime | MIT | [notice](LICENSES/npm/require-from-string@2.0.2/license) |
@@ -155,5 +155,5 @@ packages.
 | `vary` | 1.1.2 | runtime | MIT | [notice](LICENSES/npm/vary@1.1.2/LICENSE) |
 | `which` | 2.0.2 | runtime | ISC | [notice](LICENSES/npm/which@2.0.2/LICENSE) |
 | `wrappy` | 1.0.2 | runtime | ISC | [notice](LICENSES/npm/wrappy@1.0.2/LICENSE) |
-| `zod` | 4.3.6 | runtime | MIT | [notice](LICENSES/npm/zod@4.3.6/LICENSE) |
+| `zod` | 4.6.7 | runtime | MIT | [notice](LICENSES/npm/zod@4.6.7/LICENSE) |
 | `zod-to-json-schema` | 3.25.1 | runtime | ISC | [notice](LICENSES/npm/zod-to-json-schema@3.25.1/LICENSE) |

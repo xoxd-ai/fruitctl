@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
   "source": "package-lock.json",
-  "dependency_entries_sha256": "82cff2604e2f913190d613df4f7acb66a4b84c46556dc3bc2ed787398bcae058",
+  "dependency_entries_sha256": "ceee5d443e5a7f74995e3b34a7fa771e256afdb79b9d0534534b706272ae49ae",
   "package_count": 95,
   "generation": "python3 LICENSES/refresh-npm-notices.py",
   "verification": "Downloaded package archives match locked npm integrity; notice bytes retained exactly.",
   "packages": [
     {
       "name": "@hono/node-server",
-      "version": "1.19.17",
+      "version": "2.1.6",
       "lock_path": "node_modules/@hono/node-server",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/@hono/node-server/-/node-server-1.19.17.tgz",
-      "source_archive_integrity": "sha512-dSneS5qhiauZWGDCeK4o695Xd9nUNjviSZCMQrj10eetr8Uln1ucn6bbphOM6UynAMMtNIzZNSpL9vnASJwrPQ==",
-      "source_archive_sha256": "fdc0ab708d9da368791d5a26514930f9e7859587b6ffb238aa74e61ab31c27dc",
+      "source_archive_url": "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.6.tgz",
+      "source_archive_integrity": "sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==",
+      "source_archive_sha256": "40f12405cff03c16be6a7f32bdb2b9e84dbe9bd8c001f0ad4a0b04023b59c908",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/_hono_node-server@1.19.17/LICENSE",
+          "path": "LICENSES/npm/_hono_node-server@2.1.6/LICENSE",
           "sha256": "6895190430d809c4c57a7582ecc2f99acbc2ea39a5dfad20262a41d5b3e91733"
         }
       ]
@@ -110,17 +110,17 @@
     },
     {
       "name": "body-parser",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "lock_path": "node_modules/body-parser",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/body-parser/-/body-parser-2.3.0.tgz",
-      "source_archive_integrity": "sha512-2cGmJupaNgg+QUwVLAucDuWuoMZ6EX9iHDRswZ5lsNYEmwPaRknMPCLZz07yTzVq/83p4o/wzbDZbBrTvGGTIw==",
-      "source_archive_sha256": "031d7f6c5142e31be91d36a43f541f02a505943e3b871aa44ef5fb6939be258e",
+      "source_archive_url": "https://registry.npmjs.org/body-parser/-/body-parser-2.4.0.tgz",
+      "source_archive_integrity": "sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==",
+      "source_archive_sha256": "3f6e22dc9710a8bd5942fee8dfbd4632b54980cc2f33854f1ec1e314b17b2357",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/body-parser@2.3.0/LICENSE",
+          "path": "LICENSES/npm/body-parser@2.4.0/LICENSE",
           "sha256": "23d466b1b134b415b66fa50c6526b4cf3e7b9258554da88d3abb371721e7ce68"
         }
       ]
@@ -280,17 +280,17 @@
     },
     {
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "lock_path": "node_modules/cross-spawn",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
-      "source_archive_integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
-      "source_archive_sha256": "188c320cdc413adfec03098fda72af7a9b02152ba13d3a8f87f172d93ced38ea",
+      "source_archive_url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
+      "source_archive_integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
+      "source_archive_sha256": "0410553aef3843250cad63603c4d808217ac1ed9f16381879b8617696f64c101",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/cross-spawn@7.0.6/LICENSE",
+          "path": "LICENSES/npm/cross-spawn@7.1.2/LICENSE",
           "sha256": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1"
         }
       ]
@@ -552,17 +552,17 @@
     },
     {
       "name": "fast-uri",
-      "version": "3.1.8",
+      "version": "3.1.9",
       "lock_path": "node_modules/fast-uri",
       "scope": "runtime",
       "license_expression": "BSD-3-Clause",
-      "source_archive_url": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.8.tgz",
-      "source_archive_integrity": "sha512-GZMtZUTNRpOVIECoXwLNZS5xUGE+mVNbTB8h/7Rwh2TFWcBQiPzTgyZi05BF9UMZKkLJv8XBRJTlU7zg8+ZfMg==",
-      "source_archive_sha256": "86be033b406a7737c0521edc8fe3e15c7ac0cb6b5e509478cc9539a2efaa086c",
+      "source_archive_url": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.9.tgz",
+      "source_archive_integrity": "sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==",
+      "source_archive_sha256": "4f5a67f7b61110aae7b3ad38e806627f5712f4c150bd38eb804a562e69a9ee5e",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/fast-uri@3.1.8/LICENSE",
+          "path": "LICENSES/npm/fast-uri@3.1.9/LICENSE",
           "sha256": "b010b0dfdfdb23d7396e03b82cd4621fc9bb8f95d6b0aea70b9c24e12074c786"
         }
       ]
@@ -722,17 +722,17 @@
     },
     {
       "name": "hono",
-      "version": "4.13.7",
+      "version": "4.13.28",
       "lock_path": "node_modules/hono",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/hono/-/hono-4.13.7.tgz",
-      "source_archive_integrity": "sha512-c8/gF9ac8Y78/agExVocyLevgR+JlpNB444Py0FSX8pJoPdYUfUzRcXtYEYGwt6l19qIlVZPN5Mfsw9jFShmQQ==",
-      "source_archive_sha256": "f65df37793984664c02158c11575ebaf922bc50ef2de36dfa96f311519c5e95d",
+      "source_archive_url": "https://registry.npmjs.org/hono/-/hono-4.13.28.tgz",
+      "source_archive_integrity": "sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==",
+      "source_archive_sha256": "bbd4d397b9242c93a3b6aed427621d020f8d3f7e2bc09d3419270d9c524713b8",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/hono@4.13.7/LICENSE",
+          "path": "LICENSES/npm/hono@4.13.28/LICENSE",
           "sha256": "a6ab98e5c77b9070c443eaff2ff81034a6f8cc05a7524d5098eb0f24defa0115"
         }
       ]
@@ -756,17 +756,17 @@
     },
     {
       "name": "iconv-lite",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "lock_path": "node_modules/iconv-lite",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.7.2.tgz",
-      "source_archive_integrity": "sha512-im9DjEDQ55s9fL4EYzOAv0yMqmMBSZp6G0VvFyTMPKWxiSBHUj9NW/qqLmXUwXrrM7AvqSlTCfvqRb0cM8yYqw==",
-      "source_archive_sha256": "61d46769e71f9235ae4d2f5652e5742e3beb83fb096a9d84247103624e8da03e",
+      "source_archive_url": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.7.3.tgz",
+      "source_archive_integrity": "sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==",
+      "source_archive_sha256": "40789b7733e230a0439e07075fe2f37819f4a47ee7115fe17188451fab8e3941",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/iconv-lite@0.7.2/LICENSE",
+          "path": "LICENSES/npm/iconv-lite@0.7.3/LICENSE",
           "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d"
         }
       ]
@@ -790,17 +790,17 @@
     },
     {
       "name": "ip-address",
-      "version": "10.7.3",
+      "version": "10.7.5",
       "lock_path": "node_modules/ip-address",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.3.tgz",
-      "source_archive_integrity": "sha512-A1kdq/tSb5QjvKvAMgIoEvDBIgL7qaqVP/jkvSwYYRZ9iEzvPpopxp2wQfu3SuZRHtpHNxMn8Fs0bS+gf5Xmwg==",
-      "source_archive_sha256": "13e2afaa2b4011c3b7057657dd21bc68ae34049b67674ee75e71aa78b4acdeab",
+      "source_archive_url": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.5.tgz",
+      "source_archive_integrity": "sha512-t2v0rkILYv9WXmSL7TpAaU3HXgaFYOPUcH3QHgwQ++gpJuH3bqyMy4Fvt/DJCTKwzH3Cf+bAp5W/mFL39KPLzA==",
+      "source_archive_sha256": "13411b6b3bb984844bd04eba6543a5adf22c1e8749f721dc2d56af4339ba93a4",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/ip-address@10.7.3/LICENSE",
+          "path": "LICENSES/npm/ip-address@10.7.5/LICENSE",
           "sha256": "f8d791359a50cbcac82c29cb7b0b1b889b28be76fdd35b8ee33f0f7c8704702a"
         }
       ]
@@ -1181,17 +1181,17 @@
     },
     {
       "name": "qs",
-      "version": "6.16.0",
+      "version": "6.17.1",
       "lock_path": "node_modules/qs",
       "scope": "runtime",
       "license_expression": "BSD-3-Clause",
-      "source_archive_url": "https://registry.npmjs.org/qs/-/qs-6.16.0.tgz",
-      "source_archive_integrity": "sha512-h6fhOIaRrID2CbEY2fqs+7t+UXZo+MLAnU5gRIq85uFtdiUPCdsApMlHhXogKVM4HM2DVbIjGNTTYH2OcmP1vA==",
-      "source_archive_sha256": "f7a1bfc96c3a0c1172f1f3ef3c280f5ce8054841922e715f0d686da62d7beba4",
+      "source_archive_url": "https://registry.npmjs.org/qs/-/qs-6.17.1.tgz",
+      "source_archive_integrity": "sha512-jd3COkaKVgGUW+ZHyEHCG9bH7RoaaiWuMgzsIBjUMVjLAaWGWpoUAVwljVvBHxRu/2qEHnadLGZrkutYUBPQJA==",
+      "source_archive_sha256": "b7405805e2055f9900dd48c42d226ed4ab51f5f43459ba4781c3f6f6763ed3de",
       "notices": [
         {
           "upstream_path": "package/LICENSE.md",
-          "path": "LICENSES/npm/qs@6.16.0/LICENSE.md",
+          "path": "LICENSES/npm/qs@6.17.1/LICENSE.md",
           "sha256": "e7dc37bf662d7f786efcb46c545615e70c1daf458a38385521c63cf6607cdfe1"
         }
       ]
@@ -1589,17 +1589,17 @@
     },
     {
       "name": "zod",
-      "version": "4.3.6",
+      "version": "4.6.7",
       "lock_path": "node_modules/zod",
       "scope": "runtime",
       "license_expression": "MIT",
-      "source_archive_url": "https://registry.npmjs.org/zod/-/zod-4.3.6.tgz",
-      "source_archive_integrity": "sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==",
-      "source_archive_sha256": "29ee4d2418c0fb6ddc545c28c03ec80b701e345a3f779e50ae23cda0700b1682",
+      "source_archive_url": "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz",
+      "source_archive_integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",
+      "source_archive_sha256": "84efd155bed93270286e793fc951be270b536cbd5b0eeb111f0fa3967201d698",
       "notices": [
         {
           "upstream_path": "package/LICENSE",
-          "path": "LICENSES/npm/zod@4.3.6/LICENSE",
+          "path": "LICENSES/npm/zod@4.6.7/LICENSE",
           "sha256": "3f1189b28e3866e0d979968d466b78f813f76827cfdca1fbb124cc0a5c8841f8"
         }
       ]

@@ -193,7 +193,7 @@
   "npm_inventory": {
     "path": "LICENSES/npm-dependencies.json",
     "source": "package-lock.json",
-    "dependency_entries_sha256": "82cff2604e2f913190d613df4f7acb66a4b84c46556dc3bc2ed787398bcae058",
+    "dependency_entries_sha256": "ceee5d443e5a7f74995e3b34a7fa771e256afdb79b9d0534534b706272ae49ae",
     "package_count": 95,
     "runtime_package_count": 93,
     "development_package_count": 2

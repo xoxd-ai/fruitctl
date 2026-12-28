@@ -98,9 +98,18 @@ delivered. After `bridge_lost`, any other not-delivered code or a plain
 a new session and holds no lease. A VNC route refuses input until a screenshot
 succeeds. A Host route does not, so take a screenshot before any input. If
 that call fails too, report the code and wait; do not retry in a loop.
-`bridge_protocol`, `bridge_unconfirmed`, `release_unconfirmed` or an untyped
+`bridge_protocol`, `bridge_unconfirmed` or an untyped
 `Broker executor closed` keep the session failed: report it and ask the
 operator, who reconciles the target or reconnects the server.
+
+If a target reports `release_unconfirmed`, do not repeat input. On a Host-only
+target the next call proves the release again, at most once in 30 seconds. Wait
+that long and take one screenshot. If it fails too, the operator runs the
+command that the error names, `fruitctl reconcile --target PROFILE`, on the
+broker host. After a Host restart only that command clears the target, because a
+key or button could still be down. A Host-only target clears there. So does a
+VNC target with Host capture whose input was settled when it failed. Otherwise
+`reconcile_unsupported` means a reconciled broker restart.
 
 Send authorized input in the current image's scaled coordinates. Take a new
 screenshot at the end of each queue to verify the result. OCR, a process health
@@ -130,11 +139,7 @@ both, report the failure, or ask the operator before clicking by coordinates.
 `human_consent_required` means the element belongs to a consent or system
 dialog; a human must answer it, so report it and do not click it by coordinates.
 These four codes end the batch, but the session keeps its lease: take a new
-`ax_snapshot` and continue. If a target reports `release_unconfirmed`, the
-operator runs `fruitctl reconcile --target PROFILE` on the broker host. A
-Host-only target clears there. So does a VNC target with Host capture whose
-input was settled when it failed. Otherwise `reconcile_unsupported` means a
-reconciled broker restart.
+`ax_snapshot` and continue.
 Use `menu_extras: true` on `ax_snapshot` to reach menu-bar extras and Control
 Center. When a large window fills the node budget, read one subtree instead:
 `ax_snapshot {root: "menu"}` for an open menu or popup,

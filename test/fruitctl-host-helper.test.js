@@ -221,8 +221,8 @@ test('unconfirmed retirement never appends an untrusted executor message', async
   try {
     await assert.rejects(lane.execute([{ action: 'wait' }]), error => {
       assert.equal(error.code, 'release_unconfirmed');
-      assert.equal(error.message, 'Target input release is unconfirmed; reconcile the target before restarting its broker' +
-        '; firstCause=operation/unknown');
+      assert.equal(error.message, 'Target input release is unconfirmed; on the broker host run `fruitctl reconcile --target PROFILE`; ' +
+        'if it still refuses 10 seconds later, check the target and restart its broker; firstCause=operation/unknown');
       assert.equal(error.message.includes(marker), false);
       assert.equal(error, lane.cleanupFailure);
       return true;
@@ -415,8 +415,8 @@ test('broker keeps release-unconfirmed and sanitized capture cause with partial 
         await session.queue({ actions: [{ action: 'wait' }, { action: 'screenshot' }, { action: 'key_tap', key: 'tab' }] });
       // An acquired helper that fails cannot certify a clean activity release.
       // Its bounded cause accompanies this error; the sticky lane stays revoked.
-      const safetyMessage = 'Target input release is unconfirmed; reconcile the target before restarting its broker' +
-        '; firstCause=host_helper/helper_refused';
+      const safetyMessage = 'Target input release is unconfirmed; on the broker host run `fruitctl reconcile --target desktop`; ' +
+        'if it still refuses 10 seconds later, check the target and restart its broker; firstCause=host_helper/helper_refused';
       const id = host.requests.find(request => request.action === 'capture').id;
       const message = `${safetyMessage}; cause=Host helper refused request: capture_failed; ` +
         `phase=capture_image; apple_domain=SCStreamErrorDomain; apple_code=-1; request=${id}`;
@@ -458,8 +458,9 @@ test('a local helper deadline is named as the cause of an unconfirmed release', 
   await client.opened;
   const result = await new McpSession(client).command({ action: 'screenshot' });
   assert.equal(result.isError, true);
-  assert.equal(result.content[0].text, 'Error: Target input release is unconfirmed; reconcile the target ' +
-    'before restarting its broker; firstCause=host_helper/deadline; cause=Host-helper receipt deadline exceeded');
+  assert.equal(result.content[0].text, 'Error: Target input release is unconfirmed; on the broker host run ' +
+    '`fruitctl reconcile --target desktop`; if it still refuses 10 seconds later, check the target and restart its broker; ' +
+    'firstCause=host_helper/deadline; cause=Host-helper receipt deadline exceeded');
   assert.equal(result.structuredContent.error.code, 'release_unconfirmed');
   assert.match(result.content[1].text, /^code: release_unconfirmed\n/);
 });

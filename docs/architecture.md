@@ -77,8 +77,9 @@ client is rejected while it is owned or releasing. `task_complete` and
 `task_failed` release control, as do disconnect and lease expiry. Release cancels
 pending input, releases held native input, and closes the executor before a
 successor may acquire the target. Unconfirmed cleanup blocks the target until
-the operator reconciles it. An unused native executor also has a five-minute
-idle cleanup deadline.
+its release is proven. On a Host-only target the broker can prove it on the next
+call. Otherwise the operator reconciles it. An unused native executor also has a
+five-minute idle cleanup deadline.
 
 Reconnect requires a new observation and cannot replay previous input. The
 optional target app has its own short-lived indicator lease and local stop
@@ -387,8 +388,8 @@ symbol and signed 32-bit code. A locally generated request ID correlates the ref
 Localized descriptions, paths, arbitrary domains and underlying errors are
 discarded. If retirement cannot confirm release, the failing request still
 reports `release_unconfirmed`, with the sanitized Host cause for diagnosis;
-the target stays revoked and requires operator reconciliation. These source
-diagnostics do not qualify capture or grant macOS permission.
+the target stays revoked until its release is proven, as described below. These
+source diagnostics do not qualify capture or grant macOS permission.
 
 A Host-only target holds no VNC connection, credential or input process, so
 its executor can prove its own release (#159). The Host ends a lease when that
@@ -400,12 +401,37 @@ the Host's 3-second expiry. Any other session's lease keeps the target latched.
 The probe's own SSH child must exit too. The failure is still reported and the
 executor is never reused. The next owner gets a new executor.
 
-When a latch remains, `fruitctl reconcile --target PROFILE` asks the running
-broker to repeat that proof and clear the latch in place. It prints a JSON
-receipt with `reconciled`, the first cause and the Host's readback, and exits
-1 when the proof fails. A lane with queued work refuses with
-`reconcile_refused`. A VNC lane refuses with `reconcile_unsupported`, because
-its native process needs the reconciled broker restart.
+That first proof has at most the two seconds of cleanup that the failed call
+had left. A Mac slow enough to miss an input permit can also be too slow for
+it, so the target latches although the Host has already let go. The next call
+from any session therefore repeats the proof once, with ten seconds, before it
+is refused (TIN-5385). The rules are the same, with one more: the Host instance
+that answers must be the one that held the failed lease. A Host that died with a
+key or button down cannot say so after its restart. A restarted Host or an
+unknown instance keeps the latch for the operator. The call waits at most half
+of its own time and runs only if the latch cleared. A proof that fails is not
+repeated for 30 seconds, and calls that arrive together share one. The failed
+call is not kept, so its input is never sent again. This holds only for a
+Host-only target with nothing queued. A VNC target waits for the operator.
+
+Each cleared latch leaves a record. A `health` result and the broker's own status
+report `release: { latched, last_failed_proof?, last_clear? }`. `last_clear` is
+`{ automatic, at, first_cause?, last_failed_proof? }`. A cause is a
+`{ phase, reason, native_code? }` from the broker's fixed lists, never text from
+the Host. Each failed proof and each clear is also one line on the broker's
+stderr. The record in memory ends with the broker.
+
+When a latch remains, the error names the command to run.
+`fruitctl reconcile --target PROFILE` asks the running
+broker to repeat that proof and clear the latch in place, for almost 15 seconds
+and from any Host instance. It prints a JSON receipt with `reconciled`, the
+first cause and the Host's readback, and exits 1 when the proof fails.
+`same_instance: false` in that readback means that the Host was restarted: check
+the target for a held key or button. A lane with queued work or a proof that is
+still running refuses with `reconcile_refused`. An automatic proof ends within
+10 seconds, so run the command again before you restart anything. A VNC lane
+refuses with `reconcile_unsupported`, because its native process needs the
+reconciled broker restart.
 
 A VNC lane with Host capture can prove its release the same way when no VNC
 input it sent may still be held (TIN-5385). An input call is unsettled from
@@ -677,7 +703,7 @@ and doctor findings in `lib/install/` are not error codes and are not scanned.
 | `capture_scope_unsupported` | broker | The profile asks for target-only capture and this FruitctlHost cannot apply it |
 | `accessibility_root_unavailable` | Host | The `ax_snapshot` root (focused window or open menu) is absent; nothing was read |
 | `credential_unavailable` | broker | The VNC credential provider failed at startup |
-| `release_unconfirmed` | broker, relay, executors | Release is unconfirmed; the target stays revoked until reconciled |
+| `release_unconfirmed` | broker, relay, executors | Release is unconfirmed; the target stays revoked until a proof clears it. The message names the command |
 | `invalid_input` | broker, native executor | An action carries a field it does not use, or a Host input action's coordinates, keys, text or scroll are invalid; nothing was sent |
 | `host_busy` | broker | After an idle release, another session holds the Host's lease; nothing was sent and the lane is kept |
 | `agent_idle_released` | Host | The Host ended the activity after 660 s with no agent request (#177). The lane retires. The next call fails with this code, and the call after it begins a new lane |
@@ -693,7 +719,7 @@ and doctor findings in `lib/install/` are not error codes and are not scanned.
 | `input_system_shortcut` | Host | The key combination belongs to macOS or the Dock, not the target |
 | `input_screen_edge` | Host | The pointer would reach an active hot corner or the auto-hidden Dock's edge; nothing was sent |
 | `input_interrupted` | Host route | A Host input action stopped after posting some events; `data.reason`, `data.posted_events` |
-| `reconcile_refused` | broker | `fruitctl reconcile` found the lane closing, busy or changed |
+| `reconcile_refused` | broker | `fruitctl reconcile` found the lane closing, busy or changed, or a proof still running |
 | `reconcile_unsupported` | broker | The latched lane cannot prove its own release; restart the reconciled broker |
 | `operation_failed` | broker | Any other error crossing the broker socket |
 | `broker_unavailable` | client | The broker socket is not reachable, or the connection ended before the session opened; nothing was delivered |

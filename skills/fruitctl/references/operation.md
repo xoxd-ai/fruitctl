@@ -360,7 +360,9 @@ means another remote desktop may also be moving the pointer. With `evidence` of
 `process` only, that host is running and no session was seen. Report both. An
 `unknown` field is not a pass. A `health` result's optional `wake` field reports the broker's
 configured display wake hold; a `failed` state is diagnostic, not permission
-to continue without a fresh screenshot.
+to continue without a fresh screenshot. Its optional `release` field reports how the
+last `release_unconfirmed` latch was cleared: `automatic`, when, the first cause and
+why the last proof before it failed.
 
 Describe what was observed, what was changed, and what remains uncertain.
 Never claim input delivery, lease ownership, cancellation, indicator visibility,
